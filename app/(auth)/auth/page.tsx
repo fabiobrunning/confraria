@@ -103,8 +103,9 @@ export default function AuthPage() {
 
   return (
     <div className="relative min-h-[100dvh] bg-background flex items-center justify-center p-4 overflow-hidden">
-      {/* Blob dourado */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full bg-primary/[0.06] blur-[120px] pointer-events-none" />
+      {/* Blobs decorativos */}
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] rounded-full bg-primary/[0.08] blur-[140px] pointer-events-none" />
+      <div className="absolute top-0 right-0 w-[300px] h-[300px] rounded-full bg-primary/[0.04] blur-[100px] pointer-events-none" />
 
       {/* Card */}
       <div className="relative z-10 w-full max-w-[400px] animate-fade-up">

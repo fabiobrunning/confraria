@@ -8,10 +8,6 @@ import { createClient } from '@/lib/supabase/client'
 import { maskPhone } from '@/lib/utils/phone'
 import { registerFirstLogin, trackFailedLogin } from '@/app/actions/auth'
 
-const navLinks = [
-  { label: 'Nossas Empresas', href: '#empresas' },
-  { label: 'Quero Conhecer', href: '/quero-conhecer' },
-]
 
 export default function HomePage() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -71,7 +67,7 @@ export default function HomePage() {
   }
 
   return (
-    <div className="bg-[#0c0a09]">
+    <div className="bg-background">
 
       {/* ── BOTÃO DE MENU + CARD ── */}
       <div ref={menuCardRef} className="fixed top-0 right-0 z-[9998] p-4 sm:p-5">
@@ -122,23 +118,7 @@ export default function HomePage() {
             pointerEvents: isMenuOpen ? 'auto' : 'none',
           }}
         >
-          <nav className="py-2" aria-label="Menu principal">
-            {navLinks.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setIsMenuOpen(false)}
-                className="flex items-center justify-between px-5 py-3.5
-                           font-brand text-sm text-white/60 hover:text-white
-                           hover:bg-white/[0.04] transition-colors duration-200"
-              >
-                {item.label}
-                <ArrowUpRight className="w-3.5 h-3.5 opacity-40" />
-              </Link>
-            ))}
-
-            <div className="h-px bg-white/[0.06] mx-4 my-1" />
-
+          <div className="py-2">
             <button
               onClick={() => { setIsMenuOpen(false); setShowLogin(true) }}
               className="w-full flex items-center justify-between px-5 py-3.5
@@ -148,7 +128,7 @@ export default function HomePage() {
               Área de Membro
               <ArrowUpRight className="w-3.5 h-3.5 opacity-60" />
             </button>
-          </nav>
+          </div>
 
           <div className="flex gap-4 px-5 py-3 border-t border-white/[0.06]">
             <a
@@ -176,7 +156,7 @@ export default function HomePage() {
         <div className="fixed inset-0 z-[9997] flex items-end sm:items-center justify-center sm:justify-end">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowLogin(false)} />
           <div className="relative z-10 w-full sm:w-[380px] sm:m-5 animate-fade-up">
-            <div className="bg-[#0c0a09] border border-white/[0.09] rounded-t-2xl sm:rounded-2xl shadow-2xl">
+            <div className="bg-background border border-white/[0.09] rounded-t-2xl sm:rounded-2xl shadow-2xl">
               <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-white/[0.06]">
                 <div>
                   <p className="font-brand text-[10px] uppercase tracking-[0.3em] text-primary/60 mb-0.5">Acesso exclusivo</p>
@@ -242,7 +222,7 @@ export default function HomePage() {
         <div className="relative w-full aspect-video md:aspect-auto md:h-[92dvh]">
           <video
             autoPlay muted loop playsInline
-            className="absolute inset-0 w-full h-full object-cover"
+            className="absolute inset-0 w-full h-full object-cover object-bottom"
             src="/videos/hero.mp4"
           />
           <div
@@ -286,27 +266,27 @@ export default function HomePage() {
 
       {/* ── [2] MANIFESTO ── */}
       <section
-        className="bg-[#0c0a09] px-5 sm:px-8 py-20 sm:py-28 lg:py-36 text-center"
+        className="bg-background px-5 sm:px-8 py-20 sm:py-28 lg:py-36 text-center"
         aria-label="Sobre a Confraria Pedra Branca"
       >
-        <div className="mx-auto max-w-3xl">
-          <h2 className="font-display uppercase leading-[0.88] tracking-tight text-white
-                         text-[2.8rem] sm:text-[4.2rem] md:text-[5.5rem] lg:text-[7rem]">
-            CONFRARIA
+        <div className="mx-auto max-w-4xl">
+          {/* Headline gradiente */}
+          <h2
+            className="font-display uppercase leading-[0.92] tracking-tight
+                       text-[2.4rem] sm:text-[3.5rem] md:text-[5rem] lg:text-[6.5rem]
+                       bg-gradient-to-b from-white via-white to-[#bda970]/60 bg-clip-text text-transparent
+                       mb-10 sm:mb-14 animate-fade-up"
+            style={{ animationFillMode: 'both' }}
+          >
+            PESSOAS COM VISÃO<br />
+            GERAM NEGÓCIOS<br />
+            COM PROPÓSITO
           </h2>
-          <p className="font-display uppercase text-white/35 tracking-[0.12em]
-                        text-[1.2rem] sm:text-[1.8rem] md:text-[2.2rem] lg:text-[2.8rem]
-                        leading-none mt-1 sm:mt-2 mb-12 sm:mb-16">
-            PEDRA BRANCA
-          </p>
 
-          <div className="space-y-6 sm:space-y-8 max-w-xl mx-auto">
-            <p className="font-serif italic text-white/70 leading-relaxed
-                          text-xl sm:text-2xl md:text-3xl">
+          {/* Descrição */}
+          <div className="space-y-5 max-w-xl mx-auto mb-12 sm:mb-16">
+            <p className="font-serif italic text-white/65 leading-relaxed text-xl sm:text-2xl">
               Um grupo seleto de empresários e líderes que constroem com propósito, confiam uns nos outros e fazem acontecer juntos.
-            </p>
-            <p className="font-brand text-white/40 leading-relaxed text-base sm:text-lg">
-              Na Confraria, o conhecimento circula sem reservas, os desafios são divididos por escolha e as conquistas são celebradas com orgulho genuíno. Networking real — o tipo que transforma negócios e forma amizades verdadeiras.
             </p>
             <div className="pt-2">
               <button
@@ -320,6 +300,34 @@ export default function HomePage() {
               </button>
             </div>
           </div>
+
+          {/* Contadores */}
+          <div className="grid grid-cols-3 gap-4 sm:gap-8 border-t border-white/[0.07] pt-12 sm:pt-16 max-w-2xl mx-auto">
+            <div className="text-center">
+              <p className="font-display text-[2.5rem] sm:text-[3.5rem] md:text-[4.5rem] uppercase leading-none text-white">
+                140
+              </p>
+              <p className="font-brand text-[9px] sm:text-[10px] uppercase tracking-[0.2em] text-white/30 mt-2">
+                Membros Ativos
+              </p>
+            </div>
+            <div className="text-center border-x border-white/[0.07]">
+              <p className="font-display text-[2.5rem] sm:text-[3.5rem] md:text-[4.5rem] uppercase leading-none text-white">
+                150
+              </p>
+              <p className="font-brand text-[9px] sm:text-[10px] uppercase tracking-[0.2em] text-white/30 mt-2">
+                Empresas
+              </p>
+            </div>
+            <div className="text-center">
+              <p className="font-display text-[2.5rem] sm:text-[3.5rem] md:text-[4.5rem] uppercase leading-none text-primary">
+                R$15M+
+              </p>
+              <p className="font-brand text-[9px] sm:text-[10px] uppercase tracking-[0.2em] text-white/30 mt-2">
+                Movimentados
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -327,7 +335,7 @@ export default function HomePage() {
       {companies.length > 0 && (
         <section
           id="empresas"
-          className="bg-[#0c0a09] border-t border-white/[0.05] px-5 sm:px-8 py-20 sm:py-28"
+          className="bg-background border-t border-white/[0.05] px-5 sm:px-8 py-20 sm:py-28"
           aria-label="Empresas da Confraria Pedra Branca"
         >
           <div className="mx-auto max-w-7xl">
