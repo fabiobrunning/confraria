@@ -1,14 +1,15 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { DrawMachine } from '@/components/draw/DrawMachine'
+import { DrawPresentation } from '@/components/draw/DrawPresentation'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/hooks/use-toast'
-import { ArrowLeft, AlertTriangle, Users, Dices } from 'lucide-react'
+import { ArrowLeft, AlertTriangle, Users, Dices, Maximize2 } from 'lucide-react'
 
 interface Quota {
   id: string
@@ -51,7 +52,14 @@ export default function DrawPageClient({
   existingDraw,
 }: DrawPageClientProps) {
   const [saving, setSaving] = useState(false)
+  const [presenting, setPresenting] = useState(false)
   const [savedDraw, setSavedDraw] = useState<Draw | null>(existingDraw)
+  // Result of the last server draw, stashed so onRevealed can read groupClosed.
+  const lastResultRef = useRef<{
+    draw?: Draw
+    winningNumber?: number
+    groupClosed?: boolean
+  } | null>(null)
   const router = useRouter()
   const { toast } = useToast()
 
@@ -61,52 +69,48 @@ export default function DrawPageClient({
     name: q.member?.full_name ?? null,
   }))
 
-  const handleDrawComplete = async (
-    drawnNumbers: number[],
-    winningNumber: number,
-    winnerPosition: number
-  ) => {
+  // Server-side flow (Story 4.2 / C2): the server decides and persists the
+  // winner atomically. Returns the winning quota number for the reveal animation.
+  const resolveWinner = async (): Promise<number | null> => {
     setSaving(true)
-
     try {
       const response = await fetch(`/api/draws/${group.id}/execute`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          drawnNumbers,
-          winningNumber,
-          winnerPosition,
-        }),
       })
 
       const data = await response.json()
 
       if (!response.ok) {
-        throw new Error(data.error || 'Erro ao salvar sorteio')
+        throw new Error(data.error || 'Erro ao realizar sorteio')
       }
 
       setSavedDraw(data.draw)
-
-      toast({
-        title: 'Sorteio realizado com sucesso!',
-        description: `Cota #${winningNumber} foi contemplada.${
-          data.groupClosed ? ' O grupo foi encerrado.' : ''
-        }`,
-      })
-
-      // Refresh the page data
-      router.refresh()
+      lastResultRef.current = data
+      return data.winningNumber as number
     } catch (error) {
-      console.error('Error saving draw:', error)
+      console.error('Error executing draw:', error)
       toast({
-        title: 'Erro ao salvar sorteio',
+        title: 'Erro ao realizar sorteio',
         description:
           error instanceof Error ? error.message : 'Erro desconhecido',
         variant: 'destructive',
       })
+      return null
     } finally {
       setSaving(false)
     }
+  }
+
+  const handleRevealed = (winningNumber: number) => {
+    const data = lastResultRef.current
+    toast({
+      title: 'Sorteio realizado com sucesso!',
+      description: `Cota #${winningNumber} foi contemplada.${
+        data?.groupClosed ? ' O grupo foi encerrado.' : ''
+      }`,
+    })
+    // Refresh server data (remaining active quotas, contemplated status).
+    router.refresh()
   }
 
   const formatCurrency = (value: number) => {
@@ -118,6 +122,18 @@ export default function DrawPageClient({
 
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-4xl mx-auto">
+      {/* Presentation (slim, fullscreen) mode — Story 4.3 */}
+      {presenting && (
+        <DrawPresentation
+          groupName={group.name}
+          quotaOwners={quotaOwners}
+          availableNumbers={availableNumbers}
+          resolveWinner={resolveWinner}
+          onRevealed={handleRevealed}
+          onExit={() => setPresenting(false)}
+        />
+      )}
+
       {/* Header */}
       <div className="flex items-center gap-4">
         <Link href={`/groups/${group.id}`}>
@@ -132,6 +148,16 @@ export default function DrawPageClient({
           </h1>
           <p className="text-muted-foreground">{group.name}</p>
         </div>
+        {availableNumbers.length > 0 && (
+          <Button
+            variant="outline"
+            onClick={() => setPresenting(true)}
+            className="gap-2"
+          >
+            <Maximize2 className="h-4 w-4" />
+            Modo Apresentação
+          </Button>
+        )}
       </div>
 
       {/* Group Info Card */}
@@ -202,8 +228,8 @@ export default function DrawPageClient({
         <DrawMachine
           availableNumbers={availableNumbers}
           quotaOwners={quotaOwners}
-          onDrawComplete={handleDrawComplete}
-          minDraws={1}
+          resolveWinner={resolveWinner}
+          onRevealed={handleRevealed}
           disabled={saving}
         />
       ) : (

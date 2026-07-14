@@ -17,11 +17,20 @@ interface DrawMachineProps {
   quotaOwners?: QuotaOwner[]
   excludedNumbers?: number[]
   onNumberDrawn?: (number: number) => void
-  onDrawComplete: (
+  /** Legacy client-side flow: called when the admin saves the drawn winner. */
+  onDrawComplete?: (
     drawnNumbers: number[],
     winner: number,
     position: number
   ) => void
+  /**
+   * Server-side flow (Story 4.2 / C2): when provided, the winner is decided and
+   * persisted on the server. Returns the winning quota number, or null on error.
+   * The animation then reveals that number instead of deciding via Math.random().
+   */
+  resolveWinner?: () => Promise<number | null>
+  /** Server-side flow: called after the reveal animation completes. */
+  onRevealed?: (winner: number) => void
   minDraws?: number
   disabled?: boolean
 }
@@ -32,9 +41,12 @@ export function DrawMachine({
   excludedNumbers = [],
   onNumberDrawn,
   onDrawComplete,
+  resolveWinner,
+  onRevealed,
   minDraws = 1,
   disabled = false,
 }: DrawMachineProps) {
+  const serverMode = typeof resolveWinner === 'function'
   // Helper function to get owner name by quota number
   const getOwnerName = (number: number): string | null => {
     const owner = quotaOwners.find((q) => q.number === number)
@@ -131,6 +143,57 @@ export function DrawMachine({
     animationRef.current = intervaloAnimacao as any
   }, [canDraw, isSpinning, remainingNumbers, onNumberDrawn])
 
+  // Server-side flow (Story 4.2): the server decides and persists the winner;
+  // the animation only spins and reveals the returned number.
+  const startServerDraw = useCallback(async () => {
+    if (isSpinning || winner) return
+    setIsSpinning(true)
+
+    let serverWinner: number | null = null
+    try {
+      serverWinner = await resolveWinner!()
+    } catch {
+      serverWinner = null
+    }
+
+    // On error the caller shows a toast; just stop spinning.
+    if (serverWinner === null || serverWinner === undefined) {
+      setIsSpinning(false)
+      return
+    }
+
+    const finalWinner = serverWinner
+    const pool = availableNumbers.length > 0 ? availableNumbers : [finalWinner]
+
+    let contador = 0
+    const totalAnimacoes = 40
+
+    const intervaloAnimacao = setInterval(() => {
+      setCurrentNumber(pool[Math.floor(Math.random() * pool.length)])
+      contador++
+
+      if (contador > totalAnimacoes - 5) {
+        clearInterval(intervaloAnimacao)
+        setTimeout(() => {
+          setCurrentNumber(finalWinner)
+          setTimeout(() => {
+            setDrawnNumbers([finalWinner])
+            setWinner(finalWinner)
+            setIsSpinning(false)
+            setShowCelebration(true)
+            setTimeout(() => setShowCelebration(false), 3000)
+            onRevealed?.(finalWinner)
+          }, 400)
+        }, 200)
+      }
+    }, 60)
+
+    if (animationRef.current) {
+      clearInterval(animationRef.current)
+    }
+    animationRef.current = intervaloAnimacao as any
+  }, [isSpinning, winner, resolveWinner, availableNumbers, onRevealed])
+
   const finishDraw = useCallback(() => {
     if (!canFinish || isSpinning) return
 
@@ -146,7 +209,7 @@ export function DrawMachine({
       setShowCelebration(false)
     }, 3000)
 
-    onDrawComplete(drawnNumbers, winnerNumber, drawnNumbers.length)
+    onDrawComplete?.(drawnNumbers, winnerNumber, drawnNumbers.length)
   }, [canFinish, isSpinning, drawnNumbers, onDrawComplete])
 
   const reset = useCallback(() => {
@@ -163,10 +226,10 @@ export function DrawMachine({
 
   return (
     <Card className="w-full max-w-2xl mx-auto overflow-hidden">
-      <CardHeader className="text-center bg-gradient-to-r from-accent/20 to-accent/10">
+      <CardHeader className="text-center border-b border-white/[0.06]">
         <CardTitle className="flex items-center justify-center gap-2 text-2xl">
-          <Dices className="h-6 w-6" />
-          Maquina de Sorteio
+          <Dices className="h-6 w-6 text-primary" />
+          Máquina de Sorteio
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-6 p-6">
@@ -177,7 +240,7 @@ export function DrawMachine({
             {/* Glow effect background */}
             <motion.div
               className={`absolute inset-0 rounded-full blur-xl ${
-                isSpinning ? 'bg-accent/50' : winner ? 'bg-green-500/50' : 'bg-accent/20'
+                isSpinning ? 'bg-primary/40' : winner ? 'bg-primary/30' : 'bg-primary/[0.06]'
               }`}
               animate={{
                 scale: isSpinning ? [1, 1.2, 1] : 1,
@@ -193,13 +256,13 @@ export function DrawMachine({
             <motion.div
               className={`
                 relative w-36 h-36 rounded-full flex items-center justify-center
-                text-6xl font-bold border-4 shadow-2xl
+                font-display text-6xl border-4 shadow-2xl
                 ${
                   winner
-                    ? 'bg-green-500 border-green-400 text-white'
+                    ? 'bg-primary/[0.08] border-primary text-primary animate-gold-pulse'
                     : isSpinning
-                    ? 'bg-accent border-accent text-white'
-                    : 'bg-card border-border text-foreground'
+                    ? 'bg-white/[0.04] border-primary/50 text-white'
+                    : 'bg-glass border-white/[0.12] text-foreground'
                 }
               `}
               animate={{
@@ -235,15 +298,15 @@ export function DrawMachine({
                 exit={{ opacity: 0, x: 20 }}
                 transition={{ duration: 0.2 }}
                 className={`
-                  min-w-[120px] max-w-[200px] px-4 py-3 rounded-lg border-2 shadow-lg
+                  min-w-[120px] max-w-[200px] px-4 py-3 rounded-lg border shadow-lg
                   ${
                     winner
-                      ? 'bg-green-500/10 border-green-500'
-                      : 'bg-muted/50 border-border'
+                      ? 'bg-primary/[0.06] border-primary/30'
+                      : 'bg-glass border-white/[0.08]'
                   }
                 `}
               >
-                <p className={`font-semibold text-lg truncate ${winner ? 'text-green-600 dark:text-green-400' : ''}`}>
+                <p className={`font-brand text-lg truncate ${winner ? 'text-primary' : 'text-foreground'}`}>
                   {getOwnerName(currentNumber) ?? 'Sem membro'}
                 </p>
               </motion.div>
@@ -258,7 +321,7 @@ export function DrawMachine({
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.8 }}
-              className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-lg z-10"
+              className="absolute inset-0 flex items-center justify-center bg-background/80 backdrop-blur-sm rounded-lg z-10"
             >
               <div className="text-center space-y-4 p-8">
                 <motion.div
@@ -276,11 +339,11 @@ export function DrawMachine({
                   transition={{ delay: 0.3 }}
                   className="space-y-2"
                 >
-                  <p className="text-3xl font-bold text-white">GANHADOR!</p>
-                  <p className="text-4xl font-bold text-primary">
+                  <p className="font-brand text-label uppercase tracking-widest text-primary">GANHADOR</p>
+                  <p className="font-display text-4xl uppercase text-primary">
                     Cota #{winner}
                   </p>
-                  <p className="text-6xl font-bold text-white mt-4">
+                  <p className="font-serif text-3xl italic text-white/80 mt-2">
                     {winner ? getOwnerName(winner) ?? 'Sem membro' : ''}
                   </p>
                 </motion.div>
@@ -289,25 +352,14 @@ export function DrawMachine({
                   <motion.div
                     key={i}
                     className="absolute"
-                    initial={{
-                      x: 0,
-                      y: 0,
-                      opacity: 1,
-                    }}
+                    initial={{ x: 0, y: 0, opacity: 1 }}
                     animate={{
                       x: Math.cos((i * 30 * Math.PI) / 180) * 150,
                       y: Math.sin((i * 30 * Math.PI) / 180) * 150,
                       opacity: 0,
                     }}
-                    transition={{
-                      duration: 1,
-                      delay: 0.2,
-                      repeat: 2,
-                    }}
-                    style={{
-                      left: '50%',
-                      top: '50%',
-                    }}
+                    transition={{ duration: 1, delay: 0.2, repeat: 2 }}
+                    style={{ left: '50%', top: '50%' }}
                   >
                     <Sparkles className="h-6 w-6 text-primary" />
                   </motion.div>
@@ -323,19 +375,22 @@ export function DrawMachine({
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              className="text-center p-4 bg-green-500/20 dark:bg-green-500/10 border border-green-500/50 dark:border-green-500/30 rounded-lg"
+              className="text-center p-6 bg-primary/[0.06] border border-primary/30 rounded-xl animate-winner-reveal"
             >
-              <div className="flex items-center justify-center gap-2">
-                <Trophy className="h-6 w-6 text-green-500 dark:text-green-400" />
-                <p className="text-xl font-bold text-green-600 dark:text-green-400">
-                  GANHADOR: Cota #{winner}
+              <div className="flex items-center justify-center gap-2 mb-2">
+                <Trophy className="h-5 w-5 text-primary" />
+                <p className="font-brand text-label uppercase tracking-widest text-primary">
+                  Ganhador
                 </p>
               </div>
-              <p className="text-2xl font-bold text-green-700 dark:text-green-300 mt-2">
+              <p className="font-display text-3xl uppercase text-white mb-1">
+                Cota #{winner}
+              </p>
+              <p className="font-serif text-xl italic text-white/70">
                 {getOwnerName(winner) ?? 'Sem membro'}
               </p>
-              <p className="text-sm text-muted-foreground mt-1">
-                Sorteio salvo com sucesso!
+              <p className="font-brand text-xs text-muted-foreground mt-3 uppercase tracking-wide">
+                Sorteio salvo com sucesso
               </p>
             </motion.div>
           )}
@@ -351,7 +406,7 @@ export function DrawMachine({
               {drawnNumbers.length} sorteado(s)
             </Badge>
           </div>
-          <div className="flex flex-wrap gap-3 min-h-[60px] p-3 bg-muted/30 rounded-lg">
+          <div className="flex flex-wrap gap-3 min-h-[60px] p-3 bg-glass border border-white/[0.06] rounded-lg">
             <AnimatePresence>
               {drawnNumbers.map((num, idx) => {
                 const ownerName = getOwnerName(num)
@@ -365,20 +420,18 @@ export function DrawMachine({
                   >
                     <Badge
                       variant={num === winner ? 'default' : 'secondary'}
-                      className={`text-lg px-3 py-1 ${
+                      className={`text-lg px-3 py-1 font-display ${
                         num === winner
-                          ? 'bg-green-500 hover:bg-green-600'
-                          : ''
+                          ? 'bg-primary text-black border-primary'
+                          : 'border-white/[0.12]'
                       }`}
                     >
                       {num}
                       {idx === drawnNumbers.length - 1 && !winner && (
-                        <span className="ml-1 text-xs opacity-70">
-                          (ultimo)
-                        </span>
+                        <span className="ml-1 text-xs opacity-70">(último)</span>
                       )}
                     </Badge>
-                    <span className="text-xs text-muted-foreground text-center max-w-[80px] truncate" title={ownerName ?? 'Sem membro'}>
+                    <span className="text-xs text-muted-foreground text-center max-w-[80px] truncate font-brand" title={ownerName ?? 'Sem membro'}>
                       {ownerName ?? 'Sem membro'}
                     </span>
                   </motion.div>
@@ -386,8 +439,8 @@ export function DrawMachine({
               })}
             </AnimatePresence>
             {drawnNumbers.length === 0 && (
-              <p className="text-sm text-muted-foreground italic">
-                Nenhum numero sorteado ainda
+              <p className="font-brand text-sm text-muted-foreground italic">
+                Nenhum número sorteado ainda
               </p>
             )}
           </div>
@@ -396,8 +449,10 @@ export function DrawMachine({
         {/* Controls */}
         <div className="flex flex-col sm:flex-row gap-3">
           <Button
-            onClick={startDraw}
-            disabled={disabled || isSpinning || !canDraw || !!winner}
+            onClick={serverMode ? startServerDraw : startDraw}
+            disabled={
+              disabled || isSpinning || !!winner || (!serverMode && !canDraw)
+            }
             size="lg"
             className="flex-1 text-lg h-14"
           >
@@ -419,14 +474,15 @@ export function DrawMachine({
             )}
           </Button>
 
-          {canFinish && !winner && (
+          {!serverMode && canFinish && !winner && (
             <Button
               onClick={finishDraw}
               disabled={disabled || isSpinning}
+              variant="outline"
               size="lg"
-              className="flex-1 text-lg h-14 bg-green-600 hover:bg-green-700"
+              className="flex-1 text-lg h-14"
             >
-              <Trophy className="mr-2 h-5 w-5" />
+              <Trophy className="mr-2 h-5 w-5 text-primary" />
               SALVAR GANHADOR
             </Button>
           )}
@@ -450,9 +506,9 @@ export function DrawMachine({
             Cotas disponiveis: {remainingNumbers.length}
             {drawnNumbers.length > 0 && ` (${availableNumbers.length} total)`}
           </p>
-          {canFinish && !winner && (
-            <p className="text-green-600 dark:text-green-400 font-medium">
-              Voce pode salvar o ganhador ou continuar sorteando
+          {!serverMode && canFinish && !winner && (
+            <p className="font-brand text-primary/70 text-xs uppercase tracking-wide">
+              Você pode salvar o ganhador ou continuar sorteando
             </p>
           )}
         </div>
