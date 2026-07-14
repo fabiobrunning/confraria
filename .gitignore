@@ -37,3 +37,13 @@ Thumbs.db
 
 # Local Netlify folder
 .netlify
+
+# Supabase CLI runtime
+supabase/.temp/
+
+# Heavy media & local-only design bundles (keep on disk, out of git)
+*.mp4
+*.mov
+*.MOV
+*.numbers
+Confraria Pedra Branca — Design System.zip
