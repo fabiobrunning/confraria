@@ -1,0 +1,38 @@
+/* Confraria Pedra Branca — Base element styles
+ * Minimal resets + body defaults so specimen cards and kits inherit the
+ * dark, gold-accented brand baseline. */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  color: var(--text-body);
+  background: var(--bg-radial);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1;
+  text-rendering: optimizeLegibility;
+}
+
+/* Display wordmark helper */
+.cpb-display {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+}
+
+/* Serif tagline helper */
+.cpb-serif {
+  font-family: var(--font-serif);
+}
+
+::selection {
+  background: var(--gold-500);
+  color: #1a1a1a;
+}

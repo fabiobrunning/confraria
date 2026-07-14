@@ -1,0 +1,41 @@
+/* Confraria Pedra Branca — Typography tokens
+ * Display: Archive (bold condensed) — wordmark & big page titles, uppercase.
+ * Sans: Inter — all UI text, labels, body in the app.
+ * Serif: Cormorant Garamond — elegant taglines / descriptive sub-copy. */
+
+:root {
+  /* ---- Families ---- */
+  --font-display: 'Archive', 'Inter', system-ui, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Cormorant Garamond', Georgia, serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Menlo', monospace;
+
+  /* ---- Weights ---- */
+  --fw-regular: 400;   /* @kind font */
+  --fw-medium: 500;    /* @kind font */
+  --fw-semibold: 600;  /* @kind font */
+  --fw-bold: 700;      /* @kind font */
+
+  /* ---- Type scale (rem) ---- */
+  --text-xs: 0.75rem;     /* 12 — badges, captions */
+  --text-sm: 0.875rem;    /* 14 — labels, body small */
+  --text-base: 1rem;      /* 16 — body */
+  --text-lg: 1.125rem;    /* 18 */
+  --text-xl: 1.25rem;     /* 20 — card titles */
+  --text-2xl: 1.5rem;     /* 24 — section heads */
+  --text-3xl: 1.875rem;   /* 30 — page titles / auth */
+  --text-4xl: 2.5rem;     /* 40 — hero mobile */
+  --text-hero: 5rem;      /* 80 — hero desktop */
+
+  /* ---- Line heights ---- */
+  --leading-tight: 0.95;  /* hero / display */
+  --leading-snug: 1.2;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.7;
+
+  /* ---- Letter spacing ---- */
+  --tracking-tight: -0.02em;  /* hero / display */
+  --tracking-normal: 0;
+  --tracking-wide: 0.05em;    /* uppercase labels */
+  --tracking-wider: 0.1em;    /* eyebrow / section labels */
+}

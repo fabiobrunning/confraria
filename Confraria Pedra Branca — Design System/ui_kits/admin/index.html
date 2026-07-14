@@ -1,0 +1,82 @@
+<!-- @dsCard group="Admin App" viewport="1280x800" name="Admin Dashboard" subtitle="Login → dashboard, members & groups — interactive" -->
+<!-- @startingPoint section="Admin App" subtitle="Confraria admin console — sidebar shell + screens" viewport="1280x800" -->
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<title>Confraria Pedra Branca — Admin</title>
+<link rel="stylesheet" href="../../styles.css" />
+<script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js"></script>
+<script src="../../_ds_bundle.js"></script>
+<script src="https://unpkg.com/lucide@0.462.0/dist/umd/lucide.min.js"></script>
+<style>
+  html, body { height: 100%; }
+  body { margin: 0; overflow: hidden; }
+  #root { height: 100vh; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" src="KitSidebar.jsx"></script>
+<script type="text/babel" src="KitLogin.jsx"></script>
+<script type="text/babel" src="KitViews.jsx"></script>
+<script type="text/babel" src="KitGroups.jsx"></script>
+<script type="text/babel">
+  const { useState, useEffect } = React;
+
+  const TITLES = { dashboard: 'Dashboard', members: 'Membros', groups: 'Grupos e Cotas' };
+
+  function App() {
+    const [authed, setAuthed] = useState(false);
+    const [page, setPage] = useState('dashboard');
+    useEffect(() => { if (window.lucide) window.lucide.createIcons(); });
+
+    if (!authed) return <window.KitLogin onLogin={() => setAuthed(true)} />;
+
+    const view = page === 'members' ? <window.KitMembers />
+      : page === 'groups' ? <window.KitGroups />
+      : page === 'dashboard' ? <window.KitDashboard />
+      : <Placeholder page={page} />;
+
+    return (
+      <div style={{ display: 'flex', height: '100vh', background: 'var(--bg-radial)', backgroundAttachment: 'fixed' }}>
+        <window.KitSidebar active={page} onNavigate={(p) => { if (p === 'logout') { setAuthed(false); setPage('dashboard'); } else setPage(p); }} />
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+          <header style={{ height: 64, flexShrink: 0, borderBottom: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 28px', background: 'rgba(12,10,9,.6)', backdropFilter: 'blur(8px)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text-faint)' }}>
+              <span>Confraria</span><i data-lucide="chevron-right" style={{ width: 14, height: 14 }}></i>
+              <span style={{ color: 'var(--text-body)', fontWeight: 500 }}>{TITLES[page] || 'Em breve'}</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+              <button style={{ position: 'relative', background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', display: 'flex' }}>
+                <i data-lucide="bell" style={{ width: 19, height: 19 }}></i>
+                <span style={{ position: 'absolute', top: -2, right: -2, width: 7, height: 7, borderRadius: '50%', background: 'var(--gold-500)' }}></span>
+              </button>
+              {(() => { const { Avatar } = window.DesignSystem_fb20fd; return <Avatar name="Fábio Brunning" size={34} />; })()}
+            </div>
+          </header>
+          <main style={{ flex: 1, overflowY: 'auto', padding: '28px 28px 48px' }}>
+            <div style={{ maxWidth: 1080, margin: '0 auto' }}>{view}</div>
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  function Placeholder({ page }) {
+    useEffect(() => { if (window.lucide) window.lucide.createIcons(); });
+    return (
+      <div style={{ minHeight: 420, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, color: 'var(--text-faint)' }}>
+        <i data-lucide="hammer" style={{ width: 34, height: 34 }}></i>
+        <div style={{ fontSize: 16, fontWeight: 500 }}>Seção "{page}" — em construção</div>
+        <div style={{ fontSize: 13 }}>Recreação de demonstração do design system.</div>
+      </div>
+    );
+  }
+
+  ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

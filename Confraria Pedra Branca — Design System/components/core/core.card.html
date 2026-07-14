@@ -1,0 +1,91 @@
+<!-- @dsCard group="Components" viewport="700x540" name="Core" subtitle="Minimal buttons, badges, inputs, cards, tabs & tiles" -->
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="../../styles.css" />
+<script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js"></script>
+<script src="../../_ds_bundle.js"></script>
+<script src="https://unpkg.com/lucide@0.462.0/dist/umd/lucide.min.js"></script>
+<style>
+  body { padding: 34px; }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .col { display: flex; flex-direction: column; gap: 12px; }
+  .stack { display: flex; flex-direction: column; gap: 26px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .lbl { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--text-faint); }
+  hr { border: none; border-top: 1px solid rgba(255,255,255,.06); margin: 0; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+  const { Button, Badge, Input, Switch, Tabs, StatCard, Avatar, Card, CardHeader, CardTitle, CardDescription, CardContent } = window.DesignSystem_fb20fd;
+  const I = (n, s=15) => React.createElement('i', { 'data-lucide': n, style:{width:s,height:s,display:'inline-flex'} });
+
+  function Demo() {
+    React.useEffect(() => { if (window.lucide) window.lucide.createIcons(); });
+    return (
+      <div className="stack">
+        <div className="col">
+          <span className="lbl">Buttons</span>
+          <div className="row">
+            <Button variant="default">{I('check',15)} Salvar</Button>
+            <Button variant="accent">Entrar</Button>
+            <Button variant="secondary">Detalhes</Button>
+            <Button variant="outline">Cancelar</Button>
+            <Button variant="ghost">Voltar</Button>
+            <Button variant="destructive">Excluir</Button>
+            <Button variant="default" disabled>Desativado</Button>
+          </div>
+        </div>
+
+        <div className="grid2">
+          <div className="col">
+            <span className="lbl">Badges</span>
+            <div className="row">
+              <Badge variant="default">Admin</Badge>
+              <Badge variant="success">Contemplada</Badge>
+              <Badge variant="warning">Pendente</Badge>
+              <Badge variant="accent">Ativo</Badge>
+              <Badge variant="outline">Membro</Badge>
+            </div>
+            <span className="lbl" style={{marginTop:8}}>Tabs &amp; Switch</span>
+            <Tabs defaultValue="ativos" tabs={[{value:'ativos',label:'Ativos'},{value:'cont',label:'Contemplados'}]} />
+            <div className="row" style={{gap:14}}>
+              <span style={{display:'inline-flex',alignItems:'center',gap:8,fontSize:13,color:'var(--text-faint)'}}><Switch defaultChecked /> Notificações</span>
+              <span style={{display:'inline-flex',alignItems:'center',gap:8,fontSize:13,color:'var(--text-faint)'}}><Switch /> WhatsApp</span>
+            </div>
+          </div>
+
+          <div className="col">
+            <span className="lbl">Inputs</span>
+            <Input label="Telefone" defaultValue="(48) 99876-5432" />
+            <Input label="Senha" type="password" error="Telefone ou senha incorretos." defaultValue="xxxx" />
+          </div>
+        </div>
+
+        <div className="grid2" style={{alignItems:'stretch'}}>
+          <Card>
+            <CardHeader>
+              <CardTitle>Grupos de Consórcio</CardTitle>
+              <CardDescription>Visão geral dos grupos ativos.</CardDescription>
+            </CardHeader>
+            <CardContent style={{display:'flex',alignItems:'center',gap:12}}>
+              <Avatar name="Fábio Brunning" size={36} />
+              <Avatar name="Ana Lima" size={36} />
+              <Avatar name="Ricardo M" size={36} />
+              <Button variant="link" style={{marginLeft:'auto'}}>Ver todos →</Button>
+            </CardContent>
+          </Card>
+          <StatCard title="Total de Membros" value="128" accent="gold" icon={I('users',18)} />
+        </div>
+      </div>
+    );
+  }
+  ReactDOM.createRoot(document.getElementById('root')).render(<Demo />);
+</script>
+</body>
+</html>

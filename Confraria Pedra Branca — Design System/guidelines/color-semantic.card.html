@@ -1,0 +1,26 @@
+<!-- @dsCard group="Colors" viewport="700x190" name="Accent & Semantic" subtitle="Blue accent, lilac ring, success & destructive pastels" -->
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="../styles.css" />
+<style>
+  body { padding: 24px; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; }
+  .sw { display: flex; flex-direction: column; gap: 8px; }
+  .chip { width: 104px; height: 64px; border-radius: 12px; border: 1px solid rgba(255,255,255,.08); }
+  .name { font-size: 12px; font-weight: 600; color: var(--text-body); }
+  .hex { font-family: var(--font-mono); font-size: 11px; color: var(--text-faint); }
+</style>
+</head>
+<body>
+<div class="row">
+  <div class="sw"><div class="chip" style="background:var(--accent)"></div><span class="name">accent</span><span class="hex">#293241</span></div>
+  <div class="sw"><div class="chip" style="background:var(--ring)"></div><span class="name">ring</span><span class="hex">#c1adf0</span></div>
+  <div class="sw"><div class="chip" style="background:var(--success)"></div><span class="name">success</span><span class="hex">#8ad6a6</span></div>
+  <div class="sw"><div class="chip" style="background:var(--destructive)"></div><span class="name">destructive</span><span class="hex">#f0bebe</span></div>
+  <div class="sw"><div class="chip" style="background:var(--blue-300)"></div><span class="name">info</span><span class="hex">#a4bde8</span></div>
+  <div class="sw"><div class="chip" style="background:var(--secondary)"></div><span class="name">secondary</span><span class="hex">#ffffff</span></div>
+</div>
+</body>
+</html>

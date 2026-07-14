@@ -1,0 +1,23 @@
+<!-- @dsCard group="Spacing" viewport="700x170" name="Radius" subtitle="16px lg cards · 14 buttons · 12 sm · pill" -->
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="../styles.css" />
+<style>
+  body { padding: 26px; }
+  .row { display: flex; gap: 18px; align-items: flex-end; }
+  .sw { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  .box { width: 84px; height: 64px; background: var(--surface-card); border: 1px solid var(--border); }
+  .n { font-family: var(--font-mono); font-size: 11px; color: var(--text-faint); text-align: center; }
+</style>
+</head>
+<body>
+<div class="row">
+  <div class="sw"><div class="box" style="border-radius:var(--radius-sm)"></div><span class="n">sm · 12</span></div>
+  <div class="sw"><div class="box" style="border-radius:var(--radius-md)"></div><span class="n">md · 14<br>buttons</span></div>
+  <div class="sw"><div class="box" style="border-radius:var(--radius)"></div><span class="n">lg · 16<br>cards</span></div>
+  <div class="sw"><div class="box" style="border-radius:var(--radius-pill); width:64px;"></div><span class="n">pill<br>badges</span></div>
+</div>
+</body>
+</html>

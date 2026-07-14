@@ -1,0 +1,22 @@
+<!-- @dsCard group="Brand" viewport="700x190" name="Background Gradients" subtitle="Radial vignette & gold mesh — signature dark canvas" -->
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="../styles.css" />
+<style>
+  body { padding: 24px; background: #000; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .panel { height: 130px; border-radius: var(--radius); border: 1px solid var(--border-subtle); display: flex; align-items: flex-end; padding: 14px; }
+  .lbl { font-family: var(--font-mono); font-size: 11px; color: var(--text-faint); }
+  .radial { background: var(--bg-radial); }
+  .mesh { background: var(--bg-mesh); }
+</style>
+</head>
+<body>
+<div class="row">
+  <div class="panel radial"><span class="lbl">--bg-radial · app shell</span></div>
+  <div class="panel mesh"><span class="lbl">--bg-mesh · hero / landing</span></div>
+</div>
+</body>
+</html>

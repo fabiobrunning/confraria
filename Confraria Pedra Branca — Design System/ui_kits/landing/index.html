@@ -1,0 +1,255 @@
+<!-- @dsCard group="Landing" viewport="1280x820" name="Cinematic Hero" subtitle="Glassmorphism + HUD landing — gold glow, corner brackets" -->
+<!-- @startingPoint section="Landing" subtitle="Confraria cinematic hero — glass cards, HUD, gold glow" viewport="1280x820" -->
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<title>Confraria Pedra Branca</title>
+<link rel="stylesheet" href="../../styles.css" />
+<script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js"></script>
+<script src="https://unpkg.com/lucide@0.462.0/dist/umd/lucide.min.js"></script>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { overflow: hidden; background: #060504; }
+  #root { height: 100vh; }
+
+  /* ---- Atmospheric scene ---- */
+  .scene { position: absolute; inset: 0; overflow: hidden; }
+  .scene-base { position: absolute; inset: 0; background:
+      radial-gradient(120% 90% at 50% 122%, rgba(189,169,112,.30) 0%, rgba(189,169,112,.08) 26%, transparent 52%),
+      radial-gradient(80% 60% at 50% 118%, rgba(255,206,120,.22) 0%, transparent 55%),
+      radial-gradient(90% 70% at 50% -10%, rgba(120,130,150,.10) 0%, transparent 55%),
+      #060504; }
+  .scene-grid { position: absolute; inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px);
+      background-size: 64px 64px;
+      mask-image: radial-gradient(120% 90% at 50% 50%, #000 0%, transparent 78%);
+      -webkit-mask-image: radial-gradient(120% 90% at 50% 50%, #000 0%, transparent 78%); }
+  .scene-mono { position: absolute; left: 50%; top: 46%; transform: translate(-50%,-50%);
+      width: 760px; height: 760px; opacity: .035; filter: blur(.3px);
+      background: url('../../assets/logos/icone_br.png') center/contain no-repeat; }
+  .scene-vignette { position: absolute; inset: 0; box-shadow: inset 0 0 360px 80px rgba(0,0,0,.9); pointer-events: none; }
+  .scene-grain { position: absolute; inset: -50%; opacity: .05; pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+  /* HUD micro type */
+  .mono { font-family: var(--font-mono); }
+  .tracked { letter-spacing: .34em; }
+
+  @keyframes glowPulse { 0%,100% { opacity: .85; } 50% { opacity: 1; } }
+  /* No opacity entrance: base state is fully visible (captures/print safe). */
+
+  ::-webkit-scrollbar { width: 0; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+/* L-shaped corner crop marks around a box */
+function Brackets({ color = 'rgba(255,255,255,.30)', size = 14, inset = 8 }) {
+  const c = (pos) => {
+    const base = { position: 'absolute', width: size, height: size, borderColor: color, borderStyle: 'solid', borderWidth: 0 };
+    const map = {
+      tl: { top: inset, left: inset, borderTopWidth: 1, borderLeftWidth: 1 },
+      tr: { top: inset, right: inset, borderTopWidth: 1, borderRightWidth: 1 },
+      bl: { bottom: inset, left: inset, borderBottomWidth: 1, borderLeftWidth: 1 },
+      br: { bottom: inset, right: inset, borderBottomWidth: 1, borderRightWidth: 1 },
+    };
+    return <span key={pos} style={{ ...base, ...map[pos] }} />;
+  };
+  return <>{['tl','tr','bl','br'].map(c)}</>;
+}
+
+const I = (n, s = 18, style = {}) => React.createElement('i', { 'data-lucide': n, style: { width: s, height: s, ...style } });
+
+const PILLARS = {
+  membros: {
+    icon: 'coins',
+    kicker: 'Para Membros',
+    title: 'Gestão de Consórcios',
+    body: 'Acompanhe seus grupos, cotas e sorteios em um só lugar — com a transparência de um clube que cuida de cada detalhe.',
+  },
+  empresas: {
+    icon: 'building-2',
+    kicker: 'Para Empresas',
+    title: 'Rede de Negócios',
+    body: 'Conecte sua empresa a uma comunidade selecionada de empreendedores e gere oportunidades reais entre os membros.',
+  },
+  comunidade: {
+    icon: 'calendar',
+    kicker: 'Para a Comunidade',
+    title: 'Eventos & Encontros',
+    body: 'Relacionamento que vira parceria. Encontros, jantares e experiências que aproximam quem constrói.',
+  },
+};
+
+function App() {
+  const [tab, setTab] = useState('membros');
+  const [now, setNow] = useState('');
+  const [railActive, setRailActive] = useState('coins');
+
+  useEffect(() => {
+    const tick = () => setNow(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
+    tick(); const id = setInterval(tick, 1000 * 20); return () => clearInterval(id);
+  }, []);
+  useEffect(() => { if (window.lucide) window.lucide.createIcons(); });
+
+  const p = PILLARS[tab];
+  const rail = [
+    { icon: 'users', label: 'Rede de Membros' },
+    { icon: 'building-2', label: 'Empresas Associadas' },
+    { icon: 'coins', label: 'Grupos & Cotas' },
+    { icon: 'calendar', label: 'Agenda de Eventos' },
+    { icon: 'trending-up', label: 'Negócios Fechados' },
+  ];
+
+  const glass = {
+    background: 'rgba(255,255,255,.045)',
+    backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)',
+    border: '1px solid rgba(255,255,255,.10)',
+    borderRadius: 18,
+  };
+
+  return (
+    <div style={{ position: 'relative', height: '100vh', overflow: 'hidden', color: 'var(--text-body)' }}>
+      {/* Scene */}
+      <div className="scene">
+        <div className="scene-base" />
+        <div className="scene-grid" />
+        <div className="scene-mono" />
+        <div className="scene-grain" />
+        <div className="scene-vignette" />
+      </div>
+
+      {/* ---- Top bar ---- */}
+      <header style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 76, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 36px', zIndex: 10 }}>
+        <img src="../../assets/logos/logo_confraria_br.png" alt="Confraria Pedra Branca" style={{ height: 30, width: 'auto', opacity: .96 }} />
+        <button style={{ ...glass, display: 'inline-flex', alignItems: 'center', gap: 8, padding: '9px 16px', borderRadius: 10, color: '#fff', fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 500, cursor: 'pointer' }}>
+          Quero Conhecer {I('arrow-up-right', 15)}
+        </button>
+      </header>
+
+      {/* ---- Left icon rail ---- */}
+      <div style={{ position: 'absolute', left: 28, top: '50%', transform: 'translateY(-50%)', zIndex: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {rail.map((r) => {
+          const on = railActive === r.icon;
+          return (
+            <div key={r.icon} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}
+              onMouseEnter={() => setRailActive(r.icon)}>
+              <button style={{
+                width: 44, height: 44, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+                border: on ? '1px solid rgba(255,255,255,.5)' : '1px solid rgba(255,255,255,.08)',
+                background: on ? 'rgba(255,255,255,.92)' : 'rgba(255,255,255,.04)',
+                color: on ? '#0c0a09' : 'rgba(255,255,255,.6)',
+                backdropFilter: 'blur(8px)', transition: 'all .35s var(--ease-smooth)',
+              }}>{I(r.icon, 19)}</button>
+              {on && (
+                <div style={{ position: 'absolute', left: 54, whiteSpace: 'nowrap', ...glass, padding: '7px 12px', borderRadius: 9, fontSize: 12, color: 'rgba(255,255,255,.85)', fontFamily: 'var(--font-sans)' }}>
+                  <Brackets size={7} inset={3} color="rgba(255,255,255,.25)" />
+                  {r.label}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* ---- Center hero ---- */}
+      <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 102, zIndex: 5 }}>
+        <div className="rise" style={{ animationDelay: '.05s' }}>
+          <span className="mono tracked" style={{ fontSize: 11, color: 'var(--gold-300)', textTransform: 'uppercase' }}>· Clube Privado de Negócios ·</span>
+        </div>
+        <h1 className="rise" style={{ animationDelay: '.12s', margin: '18px 0 0', textAlign: 'center', fontFamily: 'var(--font-sans)', fontWeight: 300, fontSize: 48, lineHeight: 1.05, letterSpacing: '.04em', textTransform: 'uppercase', color: '#f4efe6', textShadow: '0 2px 40px rgba(0,0,0,.6)' }}>
+          Um clube feito para<br/>quem faz <span style={{ fontWeight: 400, color: 'var(--gold-400)' }}>negócios</span>
+        </h1>
+
+        {/* Cards cluster */}
+        <div className="rise" style={{ animationDelay: '.24s', position: 'relative', marginTop: 38, width: 980, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 22 }}>
+          {/* left faded card */}
+          <SideCard glass={glass} icon="brain-circuit" title="Inteligência de Negócios" body="Dados de quem compra, vende e indica dentro da rede." />
+
+          {/* central focal card */}
+          <div style={{ ...glass, position: 'relative', width: 360, padding: '30px 30px 26px', borderColor: 'rgba(189,169,112,.34)', boxShadow: '0 40px 120px rgba(0,0,0,.6), 0 0 80px rgba(189,169,112,.12)', zIndex: 3 }}>
+            <Brackets size={16} inset={10} color="rgba(189,169,112,.55)" />
+            {/* glowing monogram */}
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 22 }}>
+              <div style={{ position: 'relative', width: 92, height: 92, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div style={{ position: 'absolute', inset: -18, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,196,90,.55), rgba(189,169,112,.18) 45%, transparent 70%)', filter: 'blur(6px)', animation: 'glowPulse 4s ease-in-out infinite' }} />
+                <div style={{ position: 'relative', width: 76, height: 76, borderRadius: 20, background: 'linear-gradient(160deg, rgba(255,255,255,.10), rgba(255,255,255,.02))', border: '1px solid rgba(255,255,255,.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,255,255,.18)' }}>
+                  <img src="../../assets/logos/icone_br.png" alt="" style={{ width: 46, height: 46, filter: 'drop-shadow(0 0 10px rgba(255,200,110,.6))' }} />
+                </div>
+              </div>
+            </div>
+            <div style={{ textAlign: 'center' }}>
+              <span className="mono tracked" style={{ fontSize: 10, textTransform: 'uppercase', color: 'var(--gold-400)' }}>{p.kicker}</span>
+              <h2 style={{ margin: '12px 0 10px', fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 28, lineHeight: 1.1, color: '#fff' }}>{p.title}</h2>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: 'rgba(245,245,245,.66)' }}>{p.body}</p>
+            </div>
+          </div>
+
+          {/* right faded card */}
+          <SideCard glass={glass} icon="handshake" title="Membros & Empresas" body="Conexões que viram parceria e negócio recorrente." />
+        </div>
+
+        {/* ---- Bottom pill tabs ---- */}
+        <div className="rise" style={{ animationDelay: '.34s', marginTop: 32, ...glass, display: 'inline-flex', gap: 4, padding: 5, borderRadius: 14 }}>
+          {[['membros','users','Membros'],['empresas','building-2','Empresas'],['comunidade','users-round','Comunidade']].map(([k, ic, lbl]) => {
+            const on = tab === k;
+            return (
+              <button key={k} onClick={() => setTab(k)} style={{
+                display: 'inline-flex', alignItems: 'center', gap: 8, padding: '9px 18px', borderRadius: 10, border: 'none', cursor: 'pointer',
+                fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 500,
+                background: on ? 'rgba(255,255,255,.95)' : 'transparent',
+                color: on ? '#0c0a09' : 'rgba(255,255,255,.62)', transition: 'all .3s var(--ease-smooth)',
+              }}>{I(ic, 15)} {lbl}</button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ---- HUD: location (bottom-left) ---- */}
+      <div style={{ position: 'absolute', left: 36, bottom: 30, zIndex: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <span className="mono" style={{ fontSize: 11, color: 'rgba(255,255,255,.4)', letterSpacing: '.12em' }}>27°44'S 48°36'W · Pedra Branca</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          {[['Palhoça', true], ['Florianópolis', false], ['São José', false]].map(([c, big]) => (
+            <span key={c} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, color: big ? 'var(--gold-300)' : 'rgba(255,255,255,.45)', fontFamily: 'var(--font-sans)' }}>
+              <span style={{ width: big ? 8 : 5, height: big ? 8 : 5, borderRadius: '50%', background: big ? 'var(--gold-500)' : 'rgba(255,255,255,.4)', boxShadow: big ? '0 0 10px rgba(189,169,112,.9)' : 'none' }} />{c}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* ---- HUD: telemetry (bottom-right) ---- */}
+      <div style={{ position: 'absolute', right: 36, bottom: 26, zIndex: 10, ...glass, display: 'flex', alignItems: 'stretch', borderRadius: 12, overflow: 'hidden' }}>
+        {[['Hora', now || '—'], ['Membros', '128'], ['Cotas', '94%']].map(([k, v], i) => (
+          <div key={k} style={{ padding: '10px 18px', borderLeft: i ? '1px solid rgba(255,255,255,.08)' : 'none', textAlign: 'center', minWidth: 72 }}>
+            <div className="mono tracked" style={{ fontSize: 9, textTransform: 'uppercase', color: 'rgba(255,255,255,.4)', marginBottom: 4 }}>{k}</div>
+            <div className="mono" style={{ fontSize: 15, color: '#fff', letterSpacing: '.04em' }}>{v}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SideCard({ glass, icon, title, body }) {
+  return (
+    <div style={{ ...glass, position: 'relative', width: 232, padding: '22px 20px', opacity: .82, alignSelf: 'stretch' }}>
+      <Brackets size={11} inset={8} color="rgba(255,255,255,.22)" />
+      <div style={{ width: 38, height: 38, borderRadius: 11, background: 'rgba(255,255,255,.06)', border: '1px solid rgba(255,255,255,.10)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--gold-300)', marginBottom: 16 }}>{I(icon, 18)}</div>
+      <h3 style={{ margin: '0 0 8px', fontFamily: 'var(--font-sans)', fontWeight: 600, fontSize: 15, color: '#f1ece2' }}>{title}</h3>
+      <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.55, color: 'rgba(245,245,245,.52)' }}>{body}</p>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

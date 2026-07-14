@@ -1,0 +1,24 @@
+<!-- @dsCard group="Spacing" viewport="700x190" name="Elevation & Glow" subtitle="Deep soft shadows on dark + signature gold glow" -->
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="../styles.css" />
+<style>
+  body { padding: 30px; }
+  .row { display: flex; gap: 26px; align-items: center; }
+  .sw { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+  .box { width: 96px; height: 64px; background: var(--surface-card); border-radius: var(--radius); border: 1px solid var(--border-subtle); }
+  .n { font-family: var(--font-mono); font-size: 11px; color: var(--text-faint); }
+</style>
+</head>
+<body>
+<div class="row">
+  <div class="sw"><div class="box" style="box-shadow:var(--shadow-sm)"></div><span class="n">sm</span></div>
+  <div class="sw"><div class="box" style="box-shadow:var(--shadow-md)"></div><span class="n">md</span></div>
+  <div class="sw"><div class="box" style="box-shadow:var(--shadow-lg)"></div><span class="n">lg</span></div>
+  <div class="sw"><div class="box" style="box-shadow:var(--shadow-2xl)"></div><span class="n">2xl</span></div>
+  <div class="sw"><div class="box" style="box-shadow:var(--glow-gold); border-color:rgba(189,169,112,.5)"></div><span class="n">glow-gold</span></div>
+</div>
+</body>
+</html>
