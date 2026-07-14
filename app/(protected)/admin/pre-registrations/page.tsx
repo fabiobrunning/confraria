@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { PreRegistrationModal } from '@/components/pre-registrations/PreRegistrationModal'
 import { PreRegistrationsTable } from '@/components/pre-registrations/PreRegistrationsTable'
 import { Input } from '@/components/ui/input'
-import { Plus, Search, Copy, Check, Eye, EyeOff } from 'lucide-react'
+import { Plus, Search, Copy, Check, Eye, EyeOff, MessageCircle, Users } from 'lucide-react'
 import {
   usePreRegistrations,
   useCreatePreRegistration,
@@ -75,11 +75,15 @@ export default function PreRegistrationsPage() {
     fetchMembers()
   }, [toast])
 
-  // Filtra resultados
-  const filteredPreRegistrations = preRegistrations.filter((preReg) =>
-    preReg.member_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    preReg.member_phone.includes(searchTerm)
-  )
+  // Filtra resultados por nome, telefone ou grupo
+  const filteredPreRegistrations = preRegistrations.filter((preReg) => {
+    const term = searchTerm.toLowerCase()
+    return (
+      preReg.member_name.toLowerCase().includes(term) ||
+      preReg.member_phone.includes(term) ||
+      (preReg.group_name?.toLowerCase().includes(term) ?? false)
+    )
+  })
 
   const handleCreatePreRegistration = async (data: {
     member_id: string
@@ -109,6 +113,22 @@ export default function PreRegistrationsPage() {
       }
     } catch (error) {
       console.error('Erro ao reenviar:', error)
+    }
+  }
+
+  const handleWhatsApp = async (preRegistrationId: string) => {
+    try {
+      const result = await resendMutation.mutateAsync({ preRegistrationId, sendMethod: 'whatsapp' })
+      if (result?.credentials) {
+        setCredentialsResult({
+          credentials: result.credentials,
+          message: result.message || '',
+          whatsappLink: result.whatsappLink,
+        })
+        setCredentialsModalOpen(true)
+      }
+    } catch (error) {
+      console.error('Erro ao gerar WhatsApp:', error)
     }
   }
 
@@ -149,13 +169,23 @@ export default function PreRegistrationsPage() {
         title="Pré-Cadastros de Membros"
         description="Gerencie e monitore os pré-cadastros de novos membros"
         action={
-          <Button
-            onClick={() => setModalOpen(true)}
-            className="flex items-center gap-2"
-          >
-            <Plus className="w-4 h-4" />
-            Novo Pré-Cadastro
-          </Button>
+          <div className="flex items-center gap-3">
+            {!loading && pagination.total > 0 && (
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/[0.08] border border-primary/20">
+                <Users className="w-3.5 h-3.5 text-primary" />
+                <span className="font-brand text-xs text-primary uppercase tracking-wide">
+                  {pagination.total} aguardando acesso
+                </span>
+              </div>
+            )}
+            <Button
+              onClick={() => setModalOpen(true)}
+              className="flex items-center gap-2"
+            >
+              <Plus className="w-4 h-4" />
+              Novo Pré-Cadastro
+            </Button>
+          </div>
         }
       />
 
@@ -164,7 +194,7 @@ export default function PreRegistrationsPage() {
         <div className="relative">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
-            placeholder="Procure por nome ou telefone..."
+            placeholder="Buscar por nome, telefone ou grupo..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="pl-10"
@@ -179,6 +209,7 @@ export default function PreRegistrationsPage() {
         onResend={handleResendCredentials}
         onRegenerate={handleRegeneratePassword}
         onViewDetails={handleViewDetails}
+        onWhatsApp={handleWhatsApp}
         loading={loading}
       />
 
@@ -473,8 +504,9 @@ function CredentialsResultModal({
           {result.whatsappLink && (
             <Button
               onClick={() => window.open(result.whatsappLink, '_blank')}
-              className="w-full bg-green-600 hover:bg-green-700"
+              className="w-full bg-[#25D366] hover:bg-[#1da851] text-white"
             >
+              <MessageCircle className="w-4 h-4 mr-2" />
               Abrir WhatsApp
             </Button>
           )}

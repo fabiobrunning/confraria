@@ -11,7 +11,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { PreRegistrationStatusBadge, getPreRegistrationStatus } from './PreRegistrationStatusBadge'
-import { Phone, Calendar, Send, RotateCw, MoreHorizontal, Users } from 'lucide-react'
+import { Phone, Calendar, Send, RotateCw, MoreHorizontal, Users, MessageCircle } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,6 +40,7 @@ interface PreRegistrationsTableProps {
   onResend: (id: string) => Promise<void>
   onRegenerate: (id: string) => Promise<void>
   onViewDetails: (id: string) => void
+  onWhatsApp: (id: string) => Promise<void>
   loading?: boolean
 }
 
@@ -49,6 +50,7 @@ export function PreRegistrationsTable({
   onResend,
   onRegenerate,
   onViewDetails,
+  onWhatsApp,
   loading = false,
 }: PreRegistrationsTableProps) {
   const formatDate = (date: string | null) => {
@@ -197,45 +199,64 @@ export function PreRegistrationsTable({
                 </TableCell>
 
                 <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="sm">
-                        <MoreHorizontal className="w-4 h-4" />
+                  <div className="flex items-center justify-end gap-1">
+                    {/* Botão WhatsApp — visível diretamente na linha para pendentes */}
+                    {status === 'pending' && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        title="Gerar mensagem WhatsApp"
+                        className="text-[#25D366] hover:text-[#25D366] hover:bg-[#25D366]/10"
+                        onClick={() => onWhatsApp(preReg.id)}
+                      >
+                        <MessageCircle className="w-4 h-4" />
                       </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48">
-                      <DropdownMenuItem onClick={() => onViewDetails(preReg.id)}>
-                        <span>Ver Detalhes</span>
-                      </DropdownMenuItem>
+                    )}
 
-                      {status === 'pending' && (
-                        <>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem onClick={() => onResend(preReg.id)}>
-                            <Send className="w-4 h-4 mr-2" />
-                            Reenviar Credenciais
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => onRegenerate(preReg.id)}>
-                            <RotateCw className="w-4 h-4 mr-2" />
-                            Regenerar Senha
-                          </DropdownMenuItem>
-                        </>
-                      )}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="sm">
+                          <MoreHorizontal className="w-4 h-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-48">
+                        <DropdownMenuItem onClick={() => onViewDetails(preReg.id)}>
+                          <span>Ver Detalhes</span>
+                        </DropdownMenuItem>
 
-                      {status === 'locked' && (
-                        <>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            onClick={() => onRegenerate(preReg.id)}
-                            className="text-orange-600"
-                          >
-                            <RotateCw className="w-4 h-4 mr-2" />
-                            Gerar Nova Senha
-                          </DropdownMenuItem>
-                        </>
-                      )}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                        {status === 'pending' && (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={() => onWhatsApp(preReg.id)}>
+                              <MessageCircle className="w-4 h-4 mr-2 text-[#25D366]" />
+                              Gerar mensagem WhatsApp
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => onResend(preReg.id)}>
+                              <Send className="w-4 h-4 mr-2" />
+                              Reenviar Credenciais
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => onRegenerate(preReg.id)}>
+                              <RotateCw className="w-4 h-4 mr-2" />
+                              Regenerar Senha
+                            </DropdownMenuItem>
+                          </>
+                        )}
+
+                        {status === 'locked' && (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              onClick={() => onRegenerate(preReg.id)}
+                              className="text-destructive"
+                            >
+                              <RotateCw className="w-4 h-4 mr-2" />
+                              Gerar Nova Senha
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                 </TableCell>
               </TableRow>
             )

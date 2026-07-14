@@ -8,6 +8,7 @@ export interface PreRegistration {
   member_id: string
   member_name: string
   member_phone: string
+  group_name: string | null
   created_at: string
   send_count: number
   last_sent_at: string | null

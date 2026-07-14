@@ -13,18 +13,21 @@ interface PreRegistrationStatusBadgeProps {
 const statusConfig: Record<PreRegistrationStatus, {
   label: string
   variant: 'default' | 'secondary' | 'destructive' | 'outline'
+  className?: string
   icon: React.ReactNode
   description: string
 }> = {
   pending: {
-    label: 'Pendente',
-    variant: 'secondary',
+    label: 'Nunca acessou',
+    variant: 'outline',
+    className: 'border-primary/40 text-primary/80',
     icon: <Clock className="w-3 h-3" />,
     description: 'Aguardando primeiro acesso'
   },
   accessed: {
-    label: 'Acessado',
-    variant: 'default',
+    label: 'Ativo',
+    variant: 'outline',
+    className: 'border-success/40 text-success',
     icon: <CheckCircle2 className="w-3 h-3" />,
     description: 'Primeiro acesso realizado'
   },
@@ -32,13 +35,13 @@ const statusConfig: Record<PreRegistrationStatus, {
     label: 'Expirado',
     variant: 'destructive',
     icon: <AlertCircle className="w-3 h-3" />,
-    description: 'Pré-registro expirou'
+    description: 'Credenciais expiraram'
   },
   locked: {
     label: 'Bloqueado',
     variant: 'destructive',
     icon: <Zap className="w-3 h-3" />,
-    description: 'Bloqueado por muitas tentativas'
+    description: 'Bloqueado por tentativas'
   }
 }
 
@@ -50,7 +53,7 @@ export function PreRegistrationStatusBadge({
 
   return (
     <div className="flex items-center gap-2">
-      <Badge variant={config.variant} className={`flex items-center gap-1 ${className}`}>
+      <Badge variant={config.variant} className={`flex items-center gap-1 font-brand ${config.className ?? ''} ${className}`}>
         {config.icon}
         {config.label}
       </Badge>
