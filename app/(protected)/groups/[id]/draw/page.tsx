@@ -41,7 +41,9 @@ export default async function DrawPage({ params }: Props) {
     notFound()
   }
 
-  // Get available quotas (active, not contemplated)
+  // Get ALL quotas of the group (names must resolve even after the winner
+  // becomes contemplated mid-celebration — router.refresh() re-fetches this).
+  // The active-only pool is derived client-side in DrawPageClient.
   const { data: quotas } = await supabase
     .from('quotas')
     .select(
@@ -54,7 +56,6 @@ export default async function DrawPage({ params }: Props) {
     `
     )
     .eq('group_id', groupId)
-    .eq('status', 'active')
     .order('quota_number')
 
   // Get existing active draw

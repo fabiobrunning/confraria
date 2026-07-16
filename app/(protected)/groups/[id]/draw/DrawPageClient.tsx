@@ -64,7 +64,10 @@ export default function DrawPageClient({
   const router = useRouter()
   const { toast } = useToast()
 
-  const availableNumbers = quotas.map((q) => q.quota_number)
+  // Pool do sorteio: apenas cotas ativas. `quotas` traz TODAS (inclusive
+  // contempladas) para que o nome do vencedor resolva após o router.refresh().
+  const activeQuotas = quotas.filter((q) => q.status === 'active')
+  const availableNumbers = activeQuotas.map((q) => q.quota_number)
   const quotaOwners = quotas.map((q) => ({
     number: q.quota_number,
     name: q.member?.full_name ?? null,
@@ -270,17 +273,17 @@ export default function DrawPageClient({
       )}
 
       {/* Participating Quotas */}
-      {quotas.length > 0 && (
+      {activeQuotas.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
               <Users className="h-5 w-5" />
-              Cotas Participantes ({quotas.length})
+              Cotas Participantes ({activeQuotas.length})
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {quotas.map((quota) => (
+              {activeQuotas.map((quota) => (
                 <div
                   key={quota.id}
                   className="p-3 border rounded-lg flex justify-between items-center hover:bg-muted/50 transition-colors"
