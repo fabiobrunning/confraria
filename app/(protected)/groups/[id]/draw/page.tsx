@@ -48,6 +48,7 @@ export default async function DrawPage({ params }: Props) {
       `
       id,
       quota_number,
+      name,
       status,
       member:profiles(id, full_name)
     `

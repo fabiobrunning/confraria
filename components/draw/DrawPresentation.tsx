@@ -7,6 +7,8 @@ import { Trophy, Copy, Check, X } from 'lucide-react'
 interface QuotaOwner {
   number: number
   name: string | null
+  /** Nome customizado da cota definido pelo admin (fallback: #N) */
+  quotaName?: string | null
 }
 
 interface DrawPresentationProps {
@@ -46,6 +48,9 @@ export function DrawPresentation({
   const ownerName = (n: number | null): string | null =>
     n == null ? null : quotaOwners.find((q) => q.number === n)?.name ?? null
 
+  const quotaName = (n: number | null): string | null =>
+    n == null ? null : quotaOwners.find((q) => q.number === n)?.quotaName ?? null
+
   const runDraw = useCallback(async () => {
     if (spinning) return
     setWinner(null)
@@ -80,7 +85,8 @@ export function DrawPresentation({
   const copyWinnerMessage = useCallback(async () => {
     if (winner == null) return
     const name = ownerName(winner) ?? 'Sem membro'
-    const msg = `🏆 SORTEIO CONFRARIA PEDRA BRANCA\n\nGrupo: ${groupName}\nCota sorteada: #${winner}\nGanhador: ${name}\n\nParabéns! 🎉`
+    const qName = quotaName(winner)
+    const msg = `🏆 SORTEIO CONFRARIA PEDRA BRANCA\n\nGrupo: ${groupName}\nCota sorteada: #${winner}${qName ? ` (${qName})` : ''}\nGanhador: ${name}\n\nParabéns! 🎉`
     await navigator.clipboard.writeText(msg)
     setCopied(true)
     setTimeout(() => setCopied(false), 3000)
@@ -156,6 +162,11 @@ export function DrawPresentation({
             <p className="font-brand text-label uppercase tracking-[0.2em] text-primary/60 text-xs">
               Cota premiada
             </p>
+            {quotaName(winner) && (
+              <p className="font-display text-2xl sm:text-3xl uppercase text-primary">
+                {quotaName(winner)}
+              </p>
+            )}
             <p className="font-display text-3xl sm:text-4xl uppercase text-foreground">
               {ownerName(winner) ?? 'Sem membro'}
             </p>

@@ -14,6 +14,7 @@ import { ArrowLeft, AlertTriangle, Users, Dices, Maximize2 } from 'lucide-react'
 interface Quota {
   id: string
   quota_number: number
+  name: string | null
   status: string
   member: {
     id: string
@@ -67,7 +68,12 @@ export default function DrawPageClient({
   const quotaOwners = quotas.map((q) => ({
     number: q.quota_number,
     name: q.member?.full_name ?? null,
+    quotaName: q.name ?? null,
   }))
+
+  // Nome customizado da cota (fallback: null → UI mostra apenas #N)
+  const quotaNameByNumber = (n: number): string | null =>
+    quotas.find((q) => q.quota_number === n)?.name ?? null
 
   // Server-side flow (Story 4.2 / C2): the server decides and persists the
   // winner atomically. Returns the winning quota number for the reveal animation.
@@ -103,11 +109,12 @@ export default function DrawPageClient({
 
   const handleRevealed = (winningNumber: number) => {
     const data = lastResultRef.current
+    const customName = quotaNameByNumber(winningNumber)
     toast({
       title: 'Sorteio realizado com sucesso!',
-      description: `Cota #${winningNumber} foi contemplada.${
-        data?.groupClosed ? ' O grupo foi encerrado.' : ''
-      }`,
+      description: `Cota #${winningNumber}${
+        customName ? ` (${customName})` : ''
+      } foi contemplada.${data?.groupClosed ? ' O grupo foi encerrado.' : ''}`,
     })
     // Refresh server data (remaining active quotas, contemplated status).
     router.refresh()
@@ -201,7 +208,14 @@ export default function DrawPageClient({
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
                 <p className="text-muted-foreground">Cota Ganhadora</p>
-                <p className="font-bold text-lg">#{existingDraw.winning_number}</p>
+                <p className="font-bold text-lg">
+                  #{existingDraw.winning_number}
+                  {quotaNameByNumber(existingDraw.winning_number) && (
+                    <span className="font-medium text-base">
+                      {' '}· {quotaNameByNumber(existingDraw.winning_number)}
+                    </span>
+                  )}
+                </p>
               </div>
               <div>
                 <p className="text-muted-foreground">Data</p>
@@ -271,10 +285,15 @@ export default function DrawPageClient({
                   key={quota.id}
                   className="p-3 border rounded-lg flex justify-between items-center hover:bg-muted/50 transition-colors"
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <Badge variant="outline" className="font-bold">
                       #{quota.quota_number}
                     </Badge>
+                    {quota.name && (
+                      <span className="text-sm font-medium truncate max-w-[110px]" title={quota.name}>
+                        {quota.name}
+                      </span>
+                    )}
                   </div>
                   <span className="text-sm text-muted-foreground truncate max-w-[150px]">
                     {quota.member?.full_name ?? 'Sem membro'}

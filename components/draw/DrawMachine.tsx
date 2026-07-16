@@ -10,6 +10,8 @@ import { Dices, Trophy, RotateCcw, Sparkles } from 'lucide-react'
 interface QuotaOwner {
   number: number
   name: string | null
+  /** Nome customizado da cota definido pelo admin (fallback: #N) */
+  quotaName?: string | null
 }
 
 interface DrawMachineProps {
@@ -51,6 +53,11 @@ export function DrawMachine({
   const getOwnerName = (number: number): string | null => {
     const owner = quotaOwners.find((q) => q.number === number)
     return owner?.name ?? null
+  }
+  // Nome customizado da cota (null quando não definido pelo admin)
+  const getQuotaName = (number: number): string | null => {
+    const owner = quotaOwners.find((q) => q.number === number)
+    return owner?.quotaName ?? null
   }
   const [isSpinning, setIsSpinning] = useState(false)
   const [currentNumber, setCurrentNumber] = useState<number | null>(null)
@@ -306,6 +313,11 @@ export function DrawMachine({
                   }
                 `}
               >
+                {getQuotaName(currentNumber) && (
+                  <p className={`font-brand text-sm truncate ${winner ? 'text-primary/80' : 'text-muted-foreground'}`}>
+                    {getQuotaName(currentNumber)}
+                  </p>
+                )}
                 <p className={`font-brand text-lg truncate ${winner ? 'text-primary' : 'text-foreground'}`}>
                   {getOwnerName(currentNumber) ?? 'Sem membro'}
                 </p>
@@ -343,6 +355,11 @@ export function DrawMachine({
                   <p className="font-display text-4xl uppercase text-primary">
                     Cota #{winner}
                   </p>
+                  {winner && getQuotaName(winner) && (
+                    <p className="font-display text-2xl uppercase text-primary/80">
+                      {getQuotaName(winner)}
+                    </p>
+                  )}
                   <p className="font-serif text-3xl italic text-white/80 mt-2">
                     {winner ? getOwnerName(winner) ?? 'Sem membro' : ''}
                   </p>
@@ -386,6 +403,11 @@ export function DrawMachine({
               <p className="font-display text-3xl uppercase text-white mb-1">
                 Cota #{winner}
               </p>
+              {getQuotaName(winner) && (
+                <p className="font-display text-xl uppercase text-primary/80 mb-1">
+                  {getQuotaName(winner)}
+                </p>
+              )}
               <p className="font-serif text-xl italic text-white/70">
                 {getOwnerName(winner) ?? 'Sem membro'}
               </p>
