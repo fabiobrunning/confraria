@@ -42,6 +42,7 @@ interface Company {
 interface Quota {
   id: string
   quota_number: number
+  name: string | null
   status: string
   group: {
     id: string
@@ -544,7 +545,7 @@ export default function ProfilePageClient({ initialProfile, email, quotas = [] }
                       <div>
                         <p className="font-semibold">{quota.group?.name || 'Grupo'}</p>
                         <p className="text-sm text-muted-foreground">
-                          Cota #{quota.quota_number}
+                          {quota.name || `Cota #${quota.quota_number}`}
                         </p>
                       </div>
                       <span

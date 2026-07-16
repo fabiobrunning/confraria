@@ -74,32 +74,21 @@ $$;
 
 -- ────────────────────────────────────────────────────────────
 -- SEÇÃO 3: CONSOLIDAR FUNÇÕES is_admin DUPLICADAS
--- Manter apenas is_admin(user_id uuid) — a mais segura
+-- [REVISADO 2026-07-16] A consolidação já foi feita por
+-- 20260218130000_security_hardening_phase2.sql, que definiu
+-- is_admin() SEM parâmetro como canônica (usa auth.uid()
+-- internamente + SECURITY DEFINER) e dropou a overload UUID.
+-- A versão original desta seção fazia o INVERSO (dropava a
+-- no-arg, da qual ~20 policies dependem) e por isso falhava.
+-- Mantemos apenas uma limpeza defensiva da overload legada.
 -- ────────────────────────────────────────────────────────────
-
--- Remover is_admin sem parâmetro (a mais perigosa — usa auth.uid() implicitamente
--- o que pode causar comportamentos inesperados em contextos sem sessão)
-DROP FUNCTION IF EXISTS public.is_admin();
-
--- Remover is_admin(user_id UUID) uppercase — duplicata da uuid lowercase
-DROP FUNCTION IF EXISTS public.is_admin(user_id UUID);
-
--- Garantir que a versão correta existe e está segura
-CREATE OR REPLACE FUNCTION public.is_admin(user_id uuid)
-RETURNS boolean
-LANGUAGE sql
-STABLE
-SECURITY INVOKER
-AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM public.profiles
-    WHERE id = user_id
-      AND role = 'admin'
-      AND deleted_at IS NULL
-  );
+DO $$
+BEGIN
+  -- Remove apenas a overload UUID legada, se ainda existir
+  DROP FUNCTION IF EXISTS public.is_admin(uuid);
+  RAISE NOTICE 'is_admin() no-arg mantida como canônica (phase 2). Overload UUID removida se existia.';
+END;
 $$;
-
-RAISE NOTICE 'Função is_admin consolidada em uma única versão (user_id uuid).';
 
 -- ────────────────────────────────────────────────────────────
 -- SEÇÃO 4: CONSOLIDAR FUNÇÕES update_updated_at DUPLICADAS

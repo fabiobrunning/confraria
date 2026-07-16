@@ -775,6 +775,7 @@ export type Database = {
           group_id: string
           id: string
           member_id: string | null
+          name: string | null
           quota_number: number
           status: string
           updated_at: string | null
@@ -784,6 +785,7 @@ export type Database = {
           group_id: string
           id?: string
           member_id?: string | null
+          name?: string | null
           quota_number: number
           status?: string
           updated_at?: string | null
@@ -793,6 +795,7 @@ export type Database = {
           group_id?: string
           id?: string
           member_id?: string | null
+          name?: string | null
           quota_number?: number
           status?: string
           updated_at?: string | null

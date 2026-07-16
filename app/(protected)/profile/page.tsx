@@ -5,6 +5,7 @@ import ProfilePageClient from './ProfilePageClient'
 interface Quota {
   id: string
   quota_number: number
+  name: string | null
   status: string
   group: {
     id: string
@@ -41,6 +42,7 @@ export default async function ProfilePage() {
     .select(`
       id,
       quota_number,
+      name,
       status,
       group:groups (
         id,

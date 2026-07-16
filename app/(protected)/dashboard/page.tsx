@@ -15,10 +15,11 @@ export default async function DashboardPage() {
   let memberData: {
     groupName: string | null
     quotaNumber: number | null
+    quotaName: string | null
     monthlyValue: string | null
     totalValue: string | null
     nextDrawDate: string | null
-  } = { groupName: null, quotaNumber: null, monthlyValue: null, totalValue: null, nextDrawDate: null }
+  } = { groupName: null, quotaNumber: null, quotaName: null, monthlyValue: null, totalValue: null, nextDrawDate: null }
   let draws: { id: string; reference_month: string; winning_number: number; winner_name: string; contemplation_type?: string }[] = []
   let adminStats = { members: 0, companies: 0, groups: 0, activeQuotas: 0 }
 
@@ -35,7 +36,7 @@ export default async function DashboardPage() {
     // Buscar quota + grupo do membro
     const { data: quotaData } = await supabase
       .from('quotas')
-      .select('quota_number, status, groups(id, name, monthly_value, asset_value)')
+      .select('quota_number, name, status, groups(id, name, monthly_value, asset_value)')
       .eq('member_id', user.id)
       .eq('status', 'active')
       .limit(1)
@@ -57,6 +58,7 @@ export default async function DashboardPage() {
       memberData = {
         groupName: group?.name || null,
         quotaNumber: (quotaData as any)?.quota_number || null,
+        quotaName: (quotaData as any)?.name || null,
         monthlyValue: group?.monthly_value ? `R$ ${Number(group.monthly_value).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : null,
         totalValue: group?.asset_value ? `R$ ${Number(group.asset_value).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : null,
         nextDrawDate: (nextDraw as any)?.draw_date
@@ -114,7 +116,7 @@ export default async function DashboardPage() {
               <GlassCard
                 label="Meu Grupo"
                 value={memberData.groupName}
-                sub={memberData.quotaNumber ? `Cota #${memberData.quotaNumber}` : undefined}
+                sub={memberData.quotaName || (memberData.quotaNumber ? `Cota #${memberData.quotaNumber}` : undefined)}
               />
             </Link>
           )}

@@ -31,6 +31,7 @@ import { ArrowLeft, Dices, Save, Loader2, TrendingUp, Plus } from 'lucide-react'
 interface Quota {
   id: string
   quota_number: number
+  name: string | null
   status: string
   member_id: string | null
   member: { id: string; full_name: string } | null
@@ -92,6 +93,7 @@ export default function GroupDetailClient({
     return quotas.filter(
       (quota) =>
         quota.quota_number.toString().includes(query) ||
+        quota.name?.toLowerCase().includes(query) ||
         quota.member?.full_name?.toLowerCase().includes(query) ||
         quota.status.toLowerCase().includes(query)
     )
@@ -236,6 +238,42 @@ export default function GroupDetailClient({
     } catch (error) {
       toast({
         title: 'Erro ao atualizar cota',
+        description: error instanceof Error ? error.message : 'Erro desconhecido',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingQuota(null)
+    }
+  }
+
+  // Renomear cota (salva no blur/Enter; vazio limpa o nome e volta ao fallback #N)
+  const handleQuotaRename = async (quotaId: string, rawValue: string) => {
+    const newName = rawValue.trim() || null
+    const current = quotas.find((q) => q.id === quotaId)
+    if (!current || (current.name ?? null) === newName) return
+
+    setSavingQuota(quotaId)
+    try {
+      const { error } = await supabase
+        .from('quotas' as never)
+        .update({ name: newName } as never)
+        .eq('id', quotaId)
+
+      if (error) throw error
+
+      setQuotas((prev) =>
+        prev.map((q) => (q.id === quotaId ? { ...q, name: newName } : q))
+      )
+
+      toast({
+        title: 'Cota renomeada',
+        description: newName
+          ? `Cota #${current.quota_number} agora se chama "${newName}"`
+          : `Cota #${current.quota_number} voltou ao nome padrao`,
+      })
+    } catch (error) {
+      toast({
+        title: 'Erro ao renomear cota',
         description: error instanceof Error ? error.message : 'Erro desconhecido',
         variant: 'destructive',
       })
@@ -497,6 +535,7 @@ export default function GroupDetailClient({
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-20">Cota</TableHead>
+                  <TableHead>Nome</TableHead>
                   <TableHead>Membro</TableHead>
                   <TableHead className="w-32">Status</TableHead>
                 </TableRow>
@@ -506,6 +545,23 @@ export default function GroupDetailClient({
                   <TableRow key={quota.id}>
                     <TableCell>
                       <Badge variant="outline">#{quota.quota_number}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        key={`${quota.id}-${quota.name ?? ''}`}
+                        defaultValue={quota.name ?? ''}
+                        placeholder={`Cota #${quota.quota_number}`}
+                        disabled={savingQuota === quota.id}
+                        onBlur={(e) => handleQuotaRename(quota.id, e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') e.currentTarget.blur()
+                          if (e.key === 'Escape') {
+                            e.currentTarget.value = quota.name ?? ''
+                            e.currentTarget.blur()
+                          }
+                        }}
+                        className="w-full min-w-[140px]"
+                      />
                     </TableCell>
                     <TableCell>
                       <Select
@@ -546,7 +602,7 @@ export default function GroupDetailClient({
                 {filteredQuotas.length === 0 && quotas.length > 0 && (
                   <TableRow>
                     <TableCell
-                      colSpan={3}
+                      colSpan={4}
                       className="text-center py-8"
                     >
                       <p className="text-muted-foreground">Nenhuma cota encontrada com os filtros aplicados</p>
@@ -556,7 +612,7 @@ export default function GroupDetailClient({
                 {quotas.length === 0 && (
                   <TableRow>
                     <TableCell
-                      colSpan={3}
+                      colSpan={4}
                       className="text-center py-8"
                     >
                       <div className="space-y-4">

@@ -47,6 +47,7 @@ export default async function GroupDetailPage({ params }: Props) {
       `
       id,
       quota_number,
+      name,
       status,
       member_id,
       member:profiles(id, full_name)
@@ -58,6 +59,7 @@ export default async function GroupDetailPage({ params }: Props) {
   const quotas = quotasData as Array<{
     id: string
     quota_number: number
+    name: string | null
     status: string
     member_id: string | null
     member: { id: string; full_name: string } | null

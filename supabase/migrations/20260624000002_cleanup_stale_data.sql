@@ -33,23 +33,40 @@ $$;
 -- SEÇÃO 1: PRE-REGISTRATION ATTEMPTS OBSOLETOS
 -- Deleta tentativas com status 'failed' com mais de 90 dias
 -- ────────────────────────────────────────────────────────────
+-- [REVISADO 2026-07-16] A tabela pre_registration_attempts NÃO tem
+-- coluna "status" (ver 20260131120000). A query original quebrava a
+-- migration inteira (42703). Seção agora é guardada: só executa se a
+-- coluna existir; caso contrário registra aviso e segue.
 DO $$
 DECLARE
   dry_run BOOLEAN := current_setting('dara.dry_run', true) != 'false';
   affected INTEGER;
 BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'pre_registration_attempts'
+      AND column_name = 'status'
+  ) THEN
+    RAISE NOTICE '[pre_registration_attempts] Coluna status não existe neste schema. Seção pulada.';
+    RETURN;
+  END IF;
+
   -- Contar primeiro
-  SELECT COUNT(*) INTO affected
-  FROM pre_registration_attempts
-  WHERE status = 'failed'
-    AND created_at < NOW() - INTERVAL '90 days';
+  EXECUTE $q$
+    SELECT COUNT(*) FROM pre_registration_attempts
+    WHERE status = 'failed'
+      AND created_at < NOW() - INTERVAL '90 days'
+  $q$ INTO affected;
 
   RAISE NOTICE '[pre_registration_attempts] % registros failed > 90 dias encontrados.', affected;
 
   IF NOT dry_run THEN
-    DELETE FROM pre_registration_attempts
-    WHERE status = 'failed'
-      AND created_at < NOW() - INTERVAL '90 days';
+    EXECUTE $q$
+      DELETE FROM pre_registration_attempts
+      WHERE status = 'failed'
+        AND created_at < NOW() - INTERVAL '90 days'
+    $q$;
     RAISE NOTICE '[pre_registration_attempts] % registros deletados.', affected;
   ELSE
     RAISE NOTICE '[DRY RUN] Seriam deletados: % registros.', affected;
