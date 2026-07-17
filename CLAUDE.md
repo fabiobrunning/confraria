@@ -48,6 +48,7 @@ The consortium draw is **admin-only** and split into two explicit steps so the a
 - `preview_draw(group)` — picks a candidate winner among active quotas via seeded random. **Read-only: writes nothing, contemplates nothing.** Returns `{ winningNumber, winningQuotaId, seed, pool }`.
 - `commit_draw(group, winningQuotaId, seed)` — the ONLY mutating step. Persists **exactly the previewed quota** (validated active + in group), contemplates it, closes the group when active quotas hit zero, and stores `seed` for audit. It does NOT re-derive the winner from the seed — that was tried and rejected because `setseed()+ORDER BY random()` is not deterministic across pooled connections, so the confirmed winner could differ from the previewed candidate.
 - `execute_draw(group)` — legacy single-step RPC, kept for backward compat, **no longer used**.
+- `delete_quota(quota_id)` (migration `20260717140000`) — admin deletes an **active** quota, renumbers the remaining quotas contiguously `1..N` (operator decision: sequential, no gaps), and recomputes `groups.total_quotas` + `asset_value` (= `monthly_value × total_quotas`) → fewer installments + smaller prize. Blocks deleting a contemplated quota or the last quota. Called from `GroupDetailClient.tsx` via `supabase.rpc` behind a confirmation `AlertDialog`.
 
 **API routes**: `POST /api/draws/[groupId]/preview` and `POST /api/draws/[groupId]/commit` (body `{ winningQuotaId, seed }`). Errors mapped: `forbidden`→403, `no_active_quotas`→400, `invalid_quota`→409.
 

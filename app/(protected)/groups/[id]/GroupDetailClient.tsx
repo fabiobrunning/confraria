@@ -24,9 +24,19 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { useToast } from '@/hooks/use-toast'
 import { SearchBar } from '@/components/ui/search-bar'
-import { ArrowLeft, Dices, Save, Loader2, TrendingUp, Plus } from 'lucide-react'
+import { ArrowLeft, Dices, Save, Loader2, TrendingUp, Plus, Trash2 } from 'lucide-react'
 
 interface Quota {
   id: string
@@ -72,6 +82,11 @@ export default function GroupDetailClient({
   const [creatingQuotas, setCreatingQuotas] = useState(false)
   const [quotas, setQuotas] = useState(initialQuotas)
   const [savingQuota, setSavingQuota] = useState<string | null>(null)
+  // Local total that updates immediately when a quota is deleted (group prop
+  // only refreshes on router.refresh()). Drives stats + asset value display.
+  const [totalQuotas, setTotalQuotas] = useState(group.total_quotas)
+  const [quotaToDelete, setQuotaToDelete] = useState<Quota | null>(null)
+  const [deletingQuota, setDeletingQuota] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [formData, setFormData] = useState({
     name: group.name,
@@ -108,7 +123,7 @@ export default function GroupDetailClient({
 
   // Calcula o valor do bem baseado no valor mensal x total de cotas
   const calculateAssetValue = (monthlyValue: number) => {
-    return monthlyValue * group.total_quotas
+    return monthlyValue * totalQuotas
   }
 
   const handleSave = async () => {
@@ -282,6 +297,56 @@ export default function GroupDetailClient({
     }
   }
 
+  // Excluir cota (admin). Chama a RPC delete_quota que remove, renumera as
+  // cotas restantes 1..N e recalcula total + valor do bem atomicamente.
+  const handleDeleteQuota = async () => {
+    if (!quotaToDelete) return
+    setDeletingQuota(true)
+    try {
+      const { data, error } = await supabase.rpc('delete_quota' as never, {
+        p_quota_id: quotaToDelete.id,
+      } as never)
+
+      if (error) throw error
+
+      const result = data as { totalQuotas: number; assetValue: number }
+
+      // Remove localmente e renumera 1..N (espelha a RPC) para refletir na hora
+      setQuotas((prev) =>
+        prev
+          .filter((q) => q.id !== quotaToDelete.id)
+          .map((q, i) => ({ ...q, quota_number: i + 1 }))
+      )
+      setTotalQuotas(result?.totalQuotas ?? totalQuotas - 1)
+
+      toast({
+        title: 'Cota excluída',
+        description: `Cota removida. O grupo agora tem ${
+          result?.totalQuotas ?? totalQuotas - 1
+        } cotas.`,
+      })
+
+      setQuotaToDelete(null)
+      router.refresh()
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      const friendly = msg.includes('quota_not_active')
+        ? 'Não é possível excluir uma cota já contemplada.'
+        : msg.includes('last_quota')
+        ? 'O grupo precisa ter pelo menos uma cota.'
+        : msg.includes('forbidden')
+        ? 'Apenas administradores podem excluir cotas.'
+        : msg
+      toast({
+        title: 'Erro ao excluir cota',
+        description: friendly,
+        variant: 'destructive',
+      })
+    } finally {
+      setDeletingQuota(false)
+    }
+  }
+
   // Criar cotas para grupos que não têm
   const handleCreateQuotas = async () => {
     setCreatingQuotas(true)
@@ -396,7 +461,7 @@ export default function GroupDetailClient({
                 />
               </div>
               <p className="text-xs text-muted-foreground">
-                = Valor Mensal x {group.total_quotas} cotas
+                = Valor Mensal x {totalQuotas} cotas
               </p>
             </div>
             <div className="space-y-2">
@@ -495,7 +560,7 @@ export default function GroupDetailClient({
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>
           <CardContent className="pt-6 text-center">
-            <p className="text-3xl font-bold">{group.total_quotas}</p>
+            <p className="text-3xl font-bold">{totalQuotas}</p>
             <p className="text-sm text-muted-foreground">Total de Cotas</p>
           </CardContent>
         </Card>
@@ -538,6 +603,7 @@ export default function GroupDetailClient({
                   <TableHead>Nome</TableHead>
                   <TableHead>Membro</TableHead>
                   <TableHead className="w-32">Status</TableHead>
+                  <TableHead className="w-16 text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -597,12 +663,34 @@ export default function GroupDetailClient({
                         </SelectContent>
                       </Select>
                     </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                        disabled={
+                          savingQuota === quota.id ||
+                          quota.status !== 'active' ||
+                          quotas.length <= 1
+                        }
+                        title={
+                          quota.status !== 'active'
+                            ? 'Cota contemplada não pode ser excluída'
+                            : quotas.length <= 1
+                            ? 'O grupo precisa ter pelo menos uma cota'
+                            : 'Excluir cota'
+                        }
+                        onClick={() => setQuotaToDelete(quota)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 ))}
                 {filteredQuotas.length === 0 && quotas.length > 0 && (
                   <TableRow>
                     <TableCell
-                      colSpan={4}
+                      colSpan={5}
                       className="text-center py-8"
                     >
                       <p className="text-muted-foreground">Nenhuma cota encontrada com os filtros aplicados</p>
@@ -612,7 +700,7 @@ export default function GroupDetailClient({
                 {quotas.length === 0 && (
                   <TableRow>
                     <TableCell
-                      colSpan={4}
+                      colSpan={5}
                       className="text-center py-8"
                     >
                       <div className="space-y-4">
@@ -638,6 +726,61 @@ export default function GroupDetailClient({
           </div>
         </CardContent>
       </Card>
+
+      {/* Confirmação de exclusão de cota */}
+      <AlertDialog
+        open={quotaToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && !deletingQuota) setQuotaToDelete(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir cota?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2">
+                <p>
+                  Você vai excluir a{' '}
+                  <strong>
+                    Cota #{quotaToDelete?.quota_number}
+                    {quotaToDelete?.name ? ` (${quotaToDelete.name})` : ''}
+                  </strong>
+                  {quotaToDelete?.member
+                    ? ` — atualmente com ${quotaToDelete.member.full_name}`
+                    : ''}
+                  . As cotas restantes serão renumeradas em sequência.
+                </p>
+                <p className="text-sm">
+                  O grupo passará de <strong>{totalQuotas}</strong> para{' '}
+                  <strong>{Math.max(totalQuotas - 1, 0)}</strong> cotas. Novo valor do
+                  bem:{' '}
+                  <strong>
+                    {formatCurrency(
+                      (parseFloat(formData.monthly_value) || 0) *
+                        Math.max(totalQuotas - 1, 0)
+                    )}
+                  </strong>{' '}
+                  (menos parcelas e prêmio menor).
+                </p>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingQuota}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault()
+                handleDeleteQuota()
+              }}
+              disabled={deletingQuota}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deletingQuota && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Excluir cota
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

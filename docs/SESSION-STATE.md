@@ -15,21 +15,13 @@
 3. **Sorteio em 2 passos** — "Sortear" (preview, não grava) quantas vezes quiser → "Confirmar Ganhador" (commit) contempla a cota exata. RPCs `preview_draw` / `commit_draw`, rotas `/api/draws/[groupId]/preview` e `/commit`. Ver seção "Draw (Sorteio) System" no `CLAUDE.md`.
 4. **Fix de migrations de cleanup** (`20260624000001`, `20260624000002`) que travavam qualquer `db push`.
 5. **Reversão de dados de teste** nos grupos reais Família 2 e Grupo 4 (sorteios de teste de jul/2026 desfeitos; estado restaurado ao pré-teste). Snapshot de segurança: `scratchpad/revert-snapshot-*.json` (sessão local, fora do git).
+6. **Excluir cotas do grupo (admin).** RPC `delete_quota(quota_id)` (migration `20260717140000`): remove a cota, **renumera as restantes 1..N** (decisão do operador: sequência, sem buracos) e recalcula `total_quotas` + `asset_value` (= `monthly_value × total_quotas`) — menos parcelas e prêmio menor. Só exclui cota **ativa** (contemplada bloqueada); nunca deixa o grupo com 0 cotas. UI: botão lixeira por linha em `GroupDetailClient.tsx` com `AlertDialog` de confirmação que já mostra o novo total e o novo valor do bem. Validado (excluir #3 de 5 → renumera Delta/Echo, total 5→4, R$50→R$40).
 
-## Próximo passo (solicitado, ainda NÃO implementado)
+## Próximo passo
 
-**Editar grupos com exclusão de cotas.** Ao excluir uma cota do grupo:
-- remover a cota (`quotas`);
-- decrementar `groups.total_quotas`;
-- recalcular `asset_value` (valor do prêmio/bem) = `monthly_value × total_quotas`;
-- consequência: menos parcelas (nº de parcelas = nº de cotas) e prêmio menor.
+Nada pendente definido. Ao retomar, alinhar a próxima frente com o operador.
 
-Pontos a decidir na implementação:
-- Só permitir excluir cota **ativa** (bloquear excluir cota já **contemplada**, que já "ganhou")? Provável sim, com confirmação.
-- Cota com `member_id` preenchido → confirmar antes de excluir.
-- Gaps de `quota_number` após exclusão (ex.: excluir #3 de 1..5 → 1,2,4,5): **deixar o gap** é mais seguro do que renumerar (renumerar quebra histórico/`draws`).
-- Mínimo de cotas (não deixar o grupo com 0).
-- Onde: `app/(protected)/groups/[id]/GroupDetailClient.tsx` (UI) + provavelmente uma RPC/rota admin para exclusão transacional (excluir cota + atualizar grupo num passo só).
+Ideias possíveis (não solicitadas ainda): editar `quota_number` manualmente / reordenar cotas; adicionar cotas a um grupo existente (hoje só via "Criar cotas" quando vazio); histórico de sorteios por grupo.
 
 ## Referências rápidas
 
