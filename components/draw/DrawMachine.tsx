@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Dices, Trophy, RotateCcw, Sparkles } from 'lucide-react'
+import { Dices, Trophy, RotateCcw, Sparkles, Loader2 } from 'lucide-react'
 
 interface QuotaOwner {
   number: number
@@ -26,12 +26,25 @@ interface DrawMachineProps {
     position: number
   ) => void
   /**
-   * Server-side flow (Story 4.2 / C2): when provided, the winner is decided and
-   * persisted on the server. Returns the winning quota number, or null on error.
-   * The animation then reveals that number instead of deciding via Math.random().
+   * 2-step server flow. previewWinner() picks a candidate winner on the server
+   * WITHOUT persisting anything — the admin can spin as many times as they want.
+   * Returns the winning number + the seed used (or null on error).
    */
-  resolveWinner?: () => Promise<number | null>
-  /** Server-side flow: called after the reveal animation completes. */
+  previewWinner?: () => Promise<{
+    winningNumber: number
+    winningQuotaId: string
+    seed: number
+  } | null>
+  /**
+   * 2-step server flow. commitWinner(quotaId, seed) is the ONLY step that
+   * persists the draw and contemplates the EXACT previewed quota. Returns the
+   * committed winning number (or null on error).
+   */
+  commitWinner?: (
+    winningQuotaId: string,
+    seed: number
+  ) => Promise<{ winningNumber: number; groupClosed?: boolean } | null>
+  /** Server-side flow: called after the winner is committed and revealed. */
   onRevealed?: (winner: number) => void
   minDraws?: number
   disabled?: boolean
@@ -43,12 +56,14 @@ export function DrawMachine({
   excludedNumbers = [],
   onNumberDrawn,
   onDrawComplete,
-  resolveWinner,
+  previewWinner,
+  commitWinner,
   onRevealed,
   minDraws = 1,
   disabled = false,
 }: DrawMachineProps) {
-  const serverMode = typeof resolveWinner === 'function'
+  const serverMode =
+    typeof previewWinner === 'function' && typeof commitWinner === 'function'
   // Helper function to get owner name by quota number
   const getOwnerName = (number: number): string | null => {
     const owner = quotaOwners.find((q) => q.number === number)
@@ -64,6 +79,12 @@ export function DrawMachine({
   const [drawnNumbers, setDrawnNumbers] = useState<number[]>([])
   const [winner, setWinner] = useState<number | null>(null)
   const [showCelebration, setShowCelebration] = useState(false)
+  // 2-step server flow: a previewed candidate not yet committed. Contemplation
+  // only happens on confirm (runCommit). The admin can re-preview freely.
+  const [pendingWinner, setPendingWinner] = useState<number | null>(null)
+  const [pendingQuotaId, setPendingQuotaId] = useState<string | null>(null)
+  const [pendingSeed, setPendingSeed] = useState<number | null>(null)
+  const [committing, setCommitting] = useState(false)
   const animationRef = useRef<NodeJS.Timeout | null>(null)
 
   const remainingNumbers = availableNumbers.filter(
@@ -150,56 +171,112 @@ export function DrawMachine({
     animationRef.current = intervaloAnimacao as any
   }, [canDraw, isSpinning, remainingNumbers, onNumberDrawn])
 
-  // Server-side flow (Story 4.2): the server decides and persists the winner;
-  // the animation only spins and reveals the returned number.
-  const startServerDraw = useCallback(async () => {
-    if (isSpinning || winner) return
+  // 2-step server flow — STEP 1 (preview): the server picks a candidate winner
+  // WITHOUT persisting anything. The animation reveals it as a candidate; the
+  // admin may run this again as many times as they want. Nothing is contemplated.
+  const runPreview = useCallback(async () => {
+    if (isSpinning || committing || winner) return
+    // Defensive: kill any lingering animation so two spins can never overlap.
+    if (animationRef.current) {
+      clearInterval(animationRef.current)
+      animationRef.current = null
+    }
+    setShowCelebration(false)
+    setPendingWinner(null)
+    setPendingQuotaId(null)
+    setPendingSeed(null)
     setIsSpinning(true)
 
-    let serverWinner: number | null = null
+    let res:
+      | { winningNumber: number; winningQuotaId: string; seed: number }
+      | null = null
     try {
-      serverWinner = await resolveWinner!()
+      res = await previewWinner!()
     } catch {
-      serverWinner = null
+      res = null
     }
 
     // On error the caller shows a toast; just stop spinning.
-    if (serverWinner === null || serverWinner === undefined) {
+    if (!res) {
       setIsSpinning(false)
       return
     }
 
-    const finalWinner = serverWinner
+    const finalWinner = res.winningNumber
+    const finalQuotaId = res.winningQuotaId
+    const seed = res.seed
     const pool = availableNumbers.length > 0 ? availableNumbers : [finalWinner]
 
     let contador = 0
     const totalAnimacoes = 40
 
     const intervaloAnimacao = setInterval(() => {
-      setCurrentNumber(pool[Math.floor(Math.random() * pool.length)])
       contador++
 
-      if (contador > totalAnimacoes - 5) {
+      if (contador >= totalAnimacoes) {
+        // Land on the winner and expose it as a candidate in one shot. No nested
+        // timeouts (they proved fragile in dev) — state is set synchronously here.
         clearInterval(intervaloAnimacao)
-        setTimeout(() => {
-          setCurrentNumber(finalWinner)
-          setTimeout(() => {
-            setDrawnNumbers([finalWinner])
-            setWinner(finalWinner)
-            setIsSpinning(false)
-            setShowCelebration(true)
-            setTimeout(() => setShowCelebration(false), 3000)
-            onRevealed?.(finalWinner)
-          }, 400)
-        }, 200)
+        animationRef.current = null
+        setCurrentNumber(finalWinner)
+        setPendingWinner(finalWinner)
+        setPendingQuotaId(finalQuotaId)
+        setPendingSeed(seed)
+        setIsSpinning(false)
+      } else {
+        setCurrentNumber(pool[Math.floor(Math.random() * pool.length)])
       }
     }, 60)
 
-    if (animationRef.current) {
-      clearInterval(animationRef.current)
-    }
     animationRef.current = intervaloAnimacao as any
-  }, [isSpinning, winner, resolveWinner, availableNumbers, onRevealed])
+  }, [isSpinning, committing, winner, previewWinner, availableNumbers])
+
+  // 2-step server flow — STEP 2 (commit): the ONLY step that persists the draw
+  // and contemplates the quota. The server re-derives the winner from the seed.
+  const runCommit = useCallback(async () => {
+    if (
+      pendingWinner === null ||
+      pendingQuotaId === null ||
+      pendingSeed === null ||
+      committing ||
+      isSpinning
+    ) {
+      return
+    }
+    setCommitting(true)
+
+    let res: { winningNumber: number; groupClosed?: boolean } | null = null
+    try {
+      res = await commitWinner!(pendingQuotaId, pendingSeed)
+    } catch {
+      res = null
+    }
+
+    if (!res) {
+      setCommitting(false)
+      return
+    }
+
+    const committed = res.winningNumber
+    setCurrentNumber(committed)
+    setDrawnNumbers([committed])
+    setWinner(committed)
+    setPendingWinner(null)
+    setPendingQuotaId(null)
+    setPendingSeed(null)
+    setCommitting(false)
+    setShowCelebration(true)
+    setTimeout(() => setShowCelebration(false), 3000)
+    onRevealed?.(committed)
+  }, [
+    pendingWinner,
+    pendingQuotaId,
+    pendingSeed,
+    committing,
+    isSpinning,
+    commitWinner,
+    onRevealed,
+  ])
 
   const finishDraw = useCallback(() => {
     if (!canFinish || isSpinning) return
@@ -229,6 +306,10 @@ export function DrawMachine({
     setWinner(null)
     setShowCelebration(false)
     setIsSpinning(false)
+    setPendingWinner(null)
+    setPendingQuotaId(null)
+    setPendingSeed(null)
+    setCommitting(false)
   }, [])
 
   return (
@@ -418,6 +499,36 @@ export function DrawMachine({
           )}
         </AnimatePresence>
 
+        {/* Pending candidate (2-step server flow): previewed but NOT committed */}
+        <AnimatePresence>
+          {serverMode && pendingWinner !== null && !winner && !isSpinning && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="text-center p-6 bg-glass border border-primary/20 rounded-xl"
+            >
+              <p className="font-brand text-label uppercase tracking-widest text-primary/70 mb-2">
+                Candidato
+              </p>
+              <p className="font-display text-3xl uppercase text-white mb-1">
+                Cota #{pendingWinner}
+              </p>
+              {getQuotaName(pendingWinner) && (
+                <p className="font-display text-xl uppercase text-primary/80 mb-1">
+                  {getQuotaName(pendingWinner)}
+                </p>
+              )}
+              <p className="font-serif text-xl italic text-white/70">
+                {getOwnerName(pendingWinner) ?? 'Sem membro'}
+              </p>
+              <p className="font-brand text-xs text-muted-foreground mt-3 uppercase tracking-wide">
+                Ainda não contemplado — sorteie de novo ou confirme
+              </p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Drawn Numbers History */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
@@ -471,9 +582,13 @@ export function DrawMachine({
         {/* Controls */}
         <div className="flex flex-col sm:flex-row gap-3">
           <Button
-            onClick={serverMode ? startServerDraw : startDraw}
+            onClick={serverMode ? runPreview : startDraw}
             disabled={
-              disabled || isSpinning || !!winner || (!serverMode && !canDraw)
+              disabled ||
+              isSpinning ||
+              committing ||
+              !!winner ||
+              (!serverMode && !canDraw)
             }
             size="lg"
             className="flex-1 text-lg h-14"
@@ -491,10 +606,32 @@ export function DrawMachine({
             ) : (
               <>
                 <Dices className="mr-2 h-5 w-5" />
-                SORTEAR
+                {serverMode && pendingWinner !== null ? 'SORTEAR NOVAMENTE' : 'SORTEAR'}
               </>
             )}
           </Button>
+
+          {/* 2-step server flow: confirm the previewed candidate */}
+          {serverMode && pendingWinner !== null && !winner && (
+            <Button
+              onClick={runCommit}
+              disabled={disabled || isSpinning || committing}
+              size="lg"
+              className="flex-1 text-lg h-14 bg-primary text-black hover:bg-primary/90"
+            >
+              {committing ? (
+                <>
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                  Confirmando...
+                </>
+              ) : (
+                <>
+                  <Trophy className="mr-2 h-5 w-5" />
+                  CONFIRMAR GANHADOR
+                </>
+              )}
+            </Button>
+          )}
 
           {!serverMode && canFinish && !winner && (
             <Button
@@ -528,6 +665,11 @@ export function DrawMachine({
             Cotas disponiveis: {remainingNumbers.length}
             {drawnNumbers.length > 0 && ` (${availableNumbers.length} total)`}
           </p>
+          {serverMode && pendingWinner !== null && !winner && (
+            <p className="font-brand text-primary/70 text-xs uppercase tracking-wide">
+              Sorteie de novo ou confirme para contemplar a cota
+            </p>
+          )}
           {!serverMode && canFinish && !winner && (
             <p className="font-brand text-primary/70 text-xs uppercase tracking-wide">
               Você pode salvar o ganhador ou continuar sorteando

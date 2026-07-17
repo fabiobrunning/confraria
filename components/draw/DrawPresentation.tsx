@@ -16,11 +16,23 @@ interface DrawPresentationProps {
   quotaOwners?: QuotaOwner[]
   availableNumbers: number[]
   /**
-   * Server-side flow (Story 4.2 / C2): decides + persists the winner on the
-   * server. Returns the winning quota number, or null on error.
+   * 2-step server flow — preview: picks a candidate winner WITHOUT persisting.
+   * Returns the winning number + seed, or null on error. Can be run repeatedly.
    */
-  resolveWinner: () => Promise<number | null>
-  /** Called after the reveal animation completes. */
+  previewWinner: () => Promise<{
+    winningNumber: number
+    winningQuotaId: string
+    seed: number
+  } | null>
+  /**
+   * 2-step server flow — commit: the ONLY step that persists the draw and
+   * contemplates the EXACT previewed quota.
+   */
+  commitWinner: (
+    winningQuotaId: string,
+    seed: number
+  ) => Promise<{ winningNumber: number; groupClosed?: boolean } | null>
+  /** Called after the winner is committed. */
   onRevealed?: (winner: number) => void
   /** Exit presentation (fullscreen) mode. */
   onExit: () => void
@@ -28,20 +40,27 @@ interface DrawPresentationProps {
 
 /**
  * Slim, fullscreen presentation view of the draw (Story 4.3). Meant for
- * projecting on a screen during an event. The winner is decided on the server
- * (resolveWinner); this component only animates the reveal.
+ * projecting on a screen during an event. 2-step flow: "Sortear" spins and
+ * reveals a candidate (nothing is persisted — can be repeated); "Confirmar
+ * ganhador" contemplates the quota on the server.
  */
 export function DrawPresentation({
   groupName,
   quotaOwners = [],
   availableNumbers,
-  resolveWinner,
+  previewWinner,
+  commitWinner,
   onRevealed,
   onExit,
 }: DrawPresentationProps) {
   const [spinning, setSpinning] = useState(false)
+  const [committing, setCommitting] = useState(false)
   const [displayNumber, setDisplayNumber] = useState<number | null>(null)
   const [winner, setWinner] = useState<number | null>(null)
+  // Previewed candidate not yet committed (2-step flow).
+  const [pendingWinner, setPendingWinner] = useState<number | null>(null)
+  const [pendingQuotaId, setPendingQuotaId] = useState<string | null>(null)
+  const [pendingSeed, setPendingSeed] = useState<number | null>(null)
   const [copied, setCopied] = useState(false)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
@@ -51,16 +70,22 @@ export function DrawPresentation({
   const quotaName = (n: number | null): string | null =>
     n == null ? null : quotaOwners.find((q) => q.number === n)?.quotaName ?? null
 
+  // STEP 1 (preview): spin and reveal a candidate. Nothing is persisted.
   const runDraw = useCallback(async () => {
-    if (spinning) return
+    if (spinning || committing) return
+    if (timerRef.current) clearInterval(timerRef.current)
     setWinner(null)
+    setPendingWinner(null)
+    setPendingQuotaId(null)
+    setPendingSeed(null)
     setSpinning(true)
 
-    const serverWinner = await resolveWinner()
-    if (serverWinner === null || serverWinner === undefined) {
+    const res = await previewWinner()
+    if (!res) {
       setSpinning(false)
       return
     }
+    const serverWinner = res.winningNumber
 
     const pool =
       availableNumbers.length > 0 ? availableNumbers : [serverWinner]
@@ -75,12 +100,49 @@ export function DrawPresentation({
       if (elapsed >= duration) {
         if (timerRef.current) clearInterval(timerRef.current)
         setDisplayNumber(serverWinner)
-        setWinner(serverWinner)
+        // Candidate only — NOT committed.
+        setPendingWinner(serverWinner)
+        setPendingQuotaId(res.winningQuotaId)
+        setPendingSeed(res.seed)
         setSpinning(false)
-        onRevealed?.(serverWinner)
       }
     }, interval)
-  }, [spinning, resolveWinner, availableNumbers, onRevealed])
+  }, [spinning, committing, previewWinner, availableNumbers])
+
+  // STEP 2 (commit): contemplate the candidate on the server.
+  const runConfirm = useCallback(async () => {
+    if (
+      pendingWinner == null ||
+      pendingQuotaId == null ||
+      pendingSeed == null ||
+      committing ||
+      spinning
+    ) {
+      return
+    }
+    setCommitting(true)
+    const res = await commitWinner(pendingQuotaId, pendingSeed)
+    if (!res) {
+      setCommitting(false)
+      return
+    }
+    const committed = res.winningNumber
+    setDisplayNumber(committed)
+    setWinner(committed)
+    setPendingWinner(null)
+    setPendingQuotaId(null)
+    setPendingSeed(null)
+    setCommitting(false)
+    onRevealed?.(committed)
+  }, [
+    pendingWinner,
+    pendingQuotaId,
+    pendingSeed,
+    committing,
+    spinning,
+    commitWinner,
+    onRevealed,
+  ])
 
   const copyWinnerMessage = useCallback(async () => {
     if (winner == null) return
@@ -125,6 +187,8 @@ export function DrawPresentation({
               spinning ? 'animate-gold-pulse' : '',
               winner != null
                 ? 'border-primary/40 shadow-[0_0_60px_hsl(44_37%_59%/0.2)]'
+                : pendingWinner != null
+                ? 'border-primary/20'
                 : '',
             ].join(' ')}
           >
@@ -156,7 +220,7 @@ export function DrawPresentation({
           )}
         </div>
 
-        {/* Nome do ganhador */}
+        {/* Nome do ganhador (confirmado) */}
         {winner != null && (
           <div className="text-center animate-fade-up space-y-2">
             <p className="font-brand text-label uppercase tracking-[0.2em] text-primary/60 text-xs">
@@ -173,14 +237,53 @@ export function DrawPresentation({
           </div>
         )}
 
+        {/* Candidato (previewed, não contemplado) */}
+        {winner == null && pendingWinner != null && !spinning && (
+          <div className="text-center animate-fade-up space-y-2">
+            <p className="font-brand text-label uppercase tracking-[0.2em] text-primary/50 text-xs">
+              Candidato · ainda não contemplado
+            </p>
+            {quotaName(pendingWinner) && (
+              <p className="font-display text-2xl sm:text-3xl uppercase text-primary/80">
+                {quotaName(pendingWinner)}
+              </p>
+            )}
+            <p className="font-display text-3xl sm:text-4xl uppercase text-foreground">
+              {ownerName(pendingWinner) ?? 'Sem membro'}
+            </p>
+          </div>
+        )}
+
         {/* Ações */}
         <div className="flex flex-col items-center gap-3">
+          {/* Confirmar candidato (2 passos) */}
+          {winner == null && pendingWinner != null && (
+            <Button
+              onClick={runConfirm}
+              disabled={spinning || committing}
+              className="h-16 px-12 text-lg font-brand uppercase tracking-widest bg-primary text-black hover:bg-primary/90 gap-3"
+            >
+              {committing ? (
+                <>
+                  <span className="w-5 h-5 border-2 border-black/30 border-t-black rounded-full animate-spin" />
+                  Confirmando...
+                </>
+              ) : (
+                <>
+                  <Trophy className="w-5 h-5" />
+                  Confirmar ganhador
+                </>
+              )}
+            </Button>
+          )}
+
           <Button
             onClick={runDraw}
-            disabled={spinning}
+            disabled={spinning || committing}
+            variant={pendingWinner != null && winner == null ? 'outline' : 'default'}
             className={[
               'h-16 px-12 text-lg font-brand uppercase tracking-widest',
-              spinning ? 'opacity-60 cursor-wait' : '',
+              spinning || committing ? 'opacity-60 cursor-wait' : '',
             ].join(' ')}
           >
             {spinning ? (
@@ -188,7 +291,7 @@ export function DrawPresentation({
                 <span className="w-5 h-5 border-2 border-black/30 border-t-black rounded-full animate-spin" />
                 Sorteando...
               </span>
-            ) : winner != null ? (
+            ) : winner != null || pendingWinner != null ? (
               'Sortear novamente'
             ) : (
               'Iniciar sorteio'

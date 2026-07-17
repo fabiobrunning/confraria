@@ -78,30 +78,66 @@ export default function DrawPageClient({
   const quotaNameByNumber = (n: number): string | null =>
     quotas.find((q) => q.quota_number === n)?.name ?? null
 
-  // Server-side flow (Story 4.2 / C2): the server decides and persists the
-  // winner atomically. Returns the winning quota number for the reveal animation.
-  const resolveWinner = async (): Promise<number | null> => {
-    setSaving(true)
+  // 2-step server flow. previewWinner() picks a candidate winner WITHOUT
+  // writing anything (the admin can re-draw freely); it returns the winning
+  // number + the seed. commitWinner(seed) is the only step that persists the
+  // draw and contemplates the quota — the server re-derives the winner from the
+  // seed, so the client never supplies it.
+  const previewWinner = async (): Promise<{
+    winningNumber: number
+    winningQuotaId: string
+    seed: number
+  } | null> => {
     try {
-      const response = await fetch(`/api/draws/${group.id}/execute`, {
+      const response = await fetch(`/api/draws/${group.id}/preview`, {
         method: 'POST',
       })
-
       const data = await response.json()
-
       if (!response.ok) {
-        throw new Error(data.error || 'Erro ao realizar sorteio')
+        throw new Error(data.error || 'Erro ao sortear')
       }
+      return {
+        winningNumber: data.winningNumber as number,
+        winningQuotaId: data.winningQuotaId as string,
+        seed: data.seed as number,
+      }
+    } catch (error) {
+      console.error('Error previewing draw:', error)
+      toast({
+        title: 'Erro ao sortear',
+        description: error instanceof Error ? error.message : 'Erro desconhecido',
+        variant: 'destructive',
+      })
+      return null
+    }
+  }
 
+  const commitWinner = async (
+    winningQuotaId: string,
+    seed: number
+  ): Promise<{ winningNumber: number; groupClosed?: boolean } | null> => {
+    setSaving(true)
+    try {
+      const response = await fetch(`/api/draws/${group.id}/commit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ winningQuotaId, seed }),
+      })
+      const data = await response.json()
+      if (!response.ok) {
+        throw new Error(data.error || 'Erro ao confirmar ganhador')
+      }
       setSavedDraw(data.draw)
       lastResultRef.current = data
-      return data.winningNumber as number
+      return {
+        winningNumber: data.winningNumber as number,
+        groupClosed: data.groupClosed as boolean,
+      }
     } catch (error) {
-      console.error('Error executing draw:', error)
+      console.error('Error committing draw:', error)
       toast({
-        title: 'Erro ao realizar sorteio',
-        description:
-          error instanceof Error ? error.message : 'Erro desconhecido',
+        title: 'Erro ao confirmar ganhador',
+        description: error instanceof Error ? error.message : 'Erro desconhecido',
         variant: 'destructive',
       })
       return null
@@ -138,7 +174,8 @@ export default function DrawPageClient({
           groupName={group.name}
           quotaOwners={quotaOwners}
           availableNumbers={availableNumbers}
-          resolveWinner={resolveWinner}
+          previewWinner={previewWinner}
+          commitWinner={commitWinner}
           onRevealed={handleRevealed}
           onExit={() => setPresenting(false)}
         />
@@ -245,7 +282,8 @@ export default function DrawPageClient({
         <DrawMachine
           availableNumbers={availableNumbers}
           quotaOwners={quotaOwners}
-          resolveWinner={resolveWinner}
+          previewWinner={previewWinner}
+          commitWinner={commitWinner}
           onRevealed={handleRevealed}
           disabled={saving}
         />
