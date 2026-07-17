@@ -40,6 +40,21 @@ npx playwright test e2e/api.spec.ts  # Run single E2E test file
 
 Core business feature. Admin creates a pre-registration → system generates a 12-char temporary password → hashed with bcrypt (salt: 12) → stored in `pre_registration_attempts` → plain text returned once for WhatsApp delivery → synced to Supabase Auth. Has rate limiting (10/hr), expiration (30 days), max attempts (5), lockout (15min).
 
+### Draw (Sorteio) System — 2-step flow
+
+The consortium draw is **admin-only** and split into two explicit steps so the admin can spin the machine as many times as they want and only contemplate a quota on confirmation. This replaced the earlier single-click atomic flow (EPIC-4, `execute_draw`), which contemplated on the first click.
+
+**Postgres RPCs** (`SECURITY DEFINER`, `is_admin()`-gated; migrations `20260717120000` + `20260717130000`):
+- `preview_draw(group)` — picks a candidate winner among active quotas via seeded random. **Read-only: writes nothing, contemplates nothing.** Returns `{ winningNumber, winningQuotaId, seed, pool }`.
+- `commit_draw(group, winningQuotaId, seed)` — the ONLY mutating step. Persists **exactly the previewed quota** (validated active + in group), contemplates it, closes the group when active quotas hit zero, and stores `seed` for audit. It does NOT re-derive the winner from the seed — that was tried and rejected because `setseed()+ORDER BY random()` is not deterministic across pooled connections, so the confirmed winner could differ from the previewed candidate.
+- `execute_draw(group)` — legacy single-step RPC, kept for backward compat, **no longer used**.
+
+**API routes**: `POST /api/draws/[groupId]/preview` and `POST /api/draws/[groupId]/commit` (body `{ winningQuotaId, seed }`). Errors mapped: `forbidden`→403, `no_active_quotas`→400, `invalid_quota`→409.
+
+**UI** (`components/draw/DrawMachine.tsx` = normal machine, `DrawPresentation.tsx` = fullscreen "Modo Apresentação"): "Sortear"/"Sortear novamente" calls preview and shows a candidate (nothing saved); "Confirmar Ganhador" calls commit. `app/(protected)/groups/[id]/draw/page.tsx` loads ALL quotas of the group (not just active) so quota names resolve after `router.refresh()`; the active-only pool is derived client-side. The winner display uses the quota's custom `name` when set, else `#quota_number`.
+
+> **Draw animation gotcha**: the spin uses `setInterval(…, 60ms)`. Chrome throttles background-tab timers to ~1/s, so in an automated/unfocused tab a 2.4s spin appears to take ~40s. This is not a bug — it runs normally in a focused tab.
+
 ### API Route Pattern
 
 All API routes follow this structure:
@@ -61,8 +76,8 @@ All API routes follow this structure:
 - `profiles` — Users (extends auth.users). Has soft delete (`deleted_at`). Fields: full_name, phone, role, instagram, full address (cep, street, number, complement, neighborhood, city, state)
 - `companies` — Member businesses with CNPJ
 - `groups` — Consortium groups (replaced deprecated `consortium_groups`)
-- `quotas` — Group membership slots (active/contemplated)
-- `draws` — Lottery draws per group
+- `quotas` — Group membership slots. Fields: `quota_number` (int, sequential), `name` (nullable, admin-editable custom label — UI falls back to `#quota_number`), `status` (`active`/`contemplated`), `member_id` (nullable)
+- `draws` — Lottery draws per group. Soft-deleted (`deleted_at`) — the current registered draw is the row with `deleted_at IS NULL`. Audit fields: `seed`, `algorithm`, `drawn_numbers` (eligible pool)
 - `prospects` — Potential members (status: new/contacted/in_progress/converted/rejected)
 - `pre_registration_attempts` — Temporary password tracking with security fields
 - `activity_logs` — Audit trail (admin-only readable)
@@ -96,6 +111,8 @@ NEXT_PUBLIC_SUPABASE_URL      # Required
 NEXT_PUBLIC_SUPABASE_ANON_KEY # Required
 SUPABASE_SERVICE_ROLE_KEY     # Required for admin operations (server-only)
 ```
+
+> **⚠️ Dev uses the PRODUCTION database.** There is no local Supabase — `.env.local` points `npm run dev` and `supabase db push` at the remote (production) project. Any draw/quota/group action taken locally writes real data. When testing destructive flows (draws, deletes), use a throwaway group named e.g. `ZZ Teste (apagar)` and clean it up via the service-role key afterwards.
 
 ## Testing
 
