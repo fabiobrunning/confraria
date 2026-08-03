@@ -4,10 +4,10 @@
 
 ## Onde estamos
 
-- **Deploy:** produção em https://confraria.app (Netlify, auto-deploy no push para `main`).
-- **Branch atual:** `perf/onda-1-velocidade` — **ainda não mergeada em `main`, ainda não publicada em `origin`**. Nada da Onda 1 está no ar.
+- **Deploy:** produção em **https://confrariapedrabranca.com.br** (Netlify, auto-deploy no push para `main`).
+- ⚠️ **`confraria.app` NÃO é este projeto.** Serve uma SPA Vite (`<div id="root">`, `/assets/index-*.js`, index.html de 461 bytes em todas as rotas) — outro app, provavelmente anterior. Verificar deploy contra `confraria.app` dá falso resultado: os assets deste projeto não estão lá e todas as rotas devolvem 200 com o mesmo HTML. Use sempre `confrariapedrabranca.com.br`.
 - **Banco:** Supabase remoto = produção. **Não há banco local** — `npm run dev` e `supabase db push` batem no projeto de produção. Cuidado com fluxos destrutivos (ver aviso no `CLAUDE.md`).
-- **Git:** Onda 1 commitada localmente. Falta `git push` + merge para `main` (o merge dispara deploy).
+- **Git:** `main` sincronizado com `origin` em `85c2a30`. Onda 1 publicada e verificada em produção (2026-08-03): `logo-confraria.png` 200/15.254 B, `hero-poster.jpg` 200/16.193 B, `motion.mp4` 404, `logo-confraria.svg` 404.
 
 ## Entregue nesta rodada (jul/2026)
 
