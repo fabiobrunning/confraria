@@ -57,6 +57,31 @@ interface UseMembersParams {
   limit?: number
 }
 
+/**
+ * Profiles as `GET /api/members` actually returns them today: a flat
+ * `{ profiles }` array, unpaginated, straight from `select('*')`.
+ *
+ * `useMembers` below targets a paginated `{ data, pagination }` shape with
+ * server-side search that the route does not implement — it and its only
+ * consumer (`MembersList.tsx`) are dead code. Use this hook until the API
+ * grows pagination for real.
+ */
+export function useProfiles<T = unknown>({ enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery<T[], Error>({
+    queryKey: ['profiles'],
+    queryFn: async () => {
+      const response = await fetch('/api/members')
+      const payload = await response.json()
+      if (!response.ok) {
+        throw new Error(payload.error || 'Falha ao carregar membros')
+      }
+      return payload.profiles
+    },
+    enabled,
+    staleTime: 60 * 1000,
+  })
+}
+
 export function useMembers(params: UseMembersParams = {}) {
   const { search = '', preRegistered, page = 1, limit = 50 } = params
 

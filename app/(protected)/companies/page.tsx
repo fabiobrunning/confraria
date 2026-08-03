@@ -1,10 +1,9 @@
-'use client'
-
-import { useState, useEffect } from 'react'
+import { createClient } from '@/lib/supabase/server'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { useToast } from '@/hooks/use-toast'
-import { Loader2, Building2, MapPin, Instagram, Globe, Phone } from 'lucide-react'
+import { Building2, MapPin, Instagram, Globe, Phone } from 'lucide-react'
+
+export const dynamic = 'force-dynamic'
 
 interface MemberInfo {
   id: string
@@ -31,39 +30,32 @@ interface Company {
   }>
 }
 
-export default function CompaniesPage() {
-  const [companies, setCompanies] = useState<Company[]>([])
-  const [loading, setLoading] = useState(true)
-  const { toast } = useToast()
+// Read-only screen: the data comes down inside the HTML instead of the old
+// client waterfall (empty shell → hydrate → useEffect → fetch → render).
+// Mirrors the query in GET /api/companies, which stays for other consumers.
+async function getCompanies(): Promise<Company[]> {
+  const supabase = await createClient()
 
-  useEffect(() => {
-    loadCompanies()
-  }, [])
+  const { data, error } = await supabase
+    .from('companies')
+    .select(`
+      *,
+      member_companies(
+        member:profiles(id, full_name, phone)
+      )
+    `)
+    .order('created_at', { ascending: false })
 
-  const loadCompanies = async () => {
-    try {
-      setLoading(true)
-      const response = await fetch('/api/companies')
-      const data = await response.json()
-
-      if (response.ok) {
-        setCompanies(data.companies)
-      } else {
-        throw new Error(data.error)
-      }
-    } catch (error) {
-      toast({
-        title: 'Erro ao carregar empresas',
-        description: error instanceof Error ? error.message : 'Erro desconhecido',
-        variant: 'destructive',
-      })
-    } finally {
-      setLoading(false)
-    }
+  if (error) {
+    console.error('Error fetching companies:', error)
+    return []
   }
 
-  // Regra de privacidade: só exibe telefone se for diferente do telefone do membro
-  const shouldDisplayPhone = (company: Company): string | null => {
+  return (data ?? []) as unknown as Company[]
+}
+
+// Regra de privacidade: só exibe telefone se for diferente do telefone do membro
+const shouldDisplayPhone = (company: Company): string | null => {
     if (!company.phone) return null
 
     // Busca o telefone do membro dono da empresa
@@ -78,35 +70,30 @@ export default function CompaniesPage() {
     }
 
     // Se são iguais, não exibe (privacidade do membro)
-    return null
+  return null
+}
+
+const formatAddress = (company: Company): string | null => {
+  const parts = []
+
+  if (company.address_street) {
+    let street = company.address_street
+    if (company.address_number) street += `, ${company.address_number}`
+    if (company.address_complement) street += ` - ${company.address_complement}`
+    parts.push(street)
   }
 
-  const formatAddress = (company: Company): string | null => {
-    const parts = []
-
-    if (company.address_street) {
-      let street = company.address_street
-      if (company.address_number) street += `, ${company.address_number}`
-      if (company.address_complement) street += ` - ${company.address_complement}`
-      parts.push(street)
-    }
-
-    if (company.address_neighborhood) parts.push(company.address_neighborhood)
-    if (company.address_city && company.address_state) {
-      parts.push(`${company.address_city}/${company.address_state}`)
-    }
-    if (company.address_cep) parts.push(`CEP: ${company.address_cep}`)
-
-    return parts.length > 0 ? parts.join(', ') : null
+  if (company.address_neighborhood) parts.push(company.address_neighborhood)
+  if (company.address_city && company.address_state) {
+    parts.push(`${company.address_city}/${company.address_state}`)
   }
+  if (company.address_cep) parts.push(`CEP: ${company.address_cep}`)
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    )
-  }
+  return parts.length > 0 ? parts.join(', ') : null
+}
+
+export default async function CompaniesPage() {
+  const companies = await getCompanies()
 
   return (
     <div className="p-4 sm:p-6 space-y-6">

@@ -1,6 +1,8 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useProfiles } from '@/hooks/use-members'
 import { useAdmin } from '@/hooks/use-admin'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -40,8 +42,18 @@ type Profile = Tables<'profiles'>
 
 export default function PreRegisterPage() {
   const { isAdmin, loading: adminLoading } = useAdmin(true, true)
-  const [members, setMembers] = useState<Profile[]>([])
-  const [loading, setLoading] = useState(true)
+  const queryClient = useQueryClient()
+  const {
+    data: allProfiles = [],
+    isLoading: loading,
+    error: loadError,
+  } = useProfiles<Profile>({ enabled: isAdmin })
+  // Shares the ['profiles'] cache entry with /members — opening one screen
+  // warms the other instead of refetching the same list.
+  const members = useMemo(
+    () => allProfiles.filter((p) => p.pre_registered),
+    [allProfiles]
+  )
   const [submitting, setSubmitting] = useState(false)
   const [showPasswordDialog, setShowPasswordDialog] = useState(false)
   const [tempPassword, setTempPassword] = useState('')
@@ -58,34 +70,18 @@ export default function PreRegisterPage() {
 
   const { toast } = useToast()
 
-  useEffect(() => {
-    if (isAdmin) {
-      loadMembers()
-    }
-  }, [isAdmin])
-
-  const loadMembers = async () => {
-    try {
-      setLoading(true)
-      const response = await fetch('/api/members')
-      const data = await response.json()
-
-      if (response.ok) {
-        // Filter only pre-registered members
-        setMembers(data.profiles.filter((p: Profile) => p.pre_registered))
-      } else {
-        throw new Error(data.error)
-      }
-    } catch (error) {
-      toast({
-        title: 'Erro ao carregar membros',
-        description: error instanceof Error ? error.message : 'Erro desconhecido',
-        variant: 'destructive',
-      })
-    } finally {
-      setLoading(false)
-    }
+  const loadMembers = () => {
+    queryClient.invalidateQueries({ queryKey: ['profiles'] })
   }
+
+  useEffect(() => {
+    if (!loadError) return
+    toast({
+      title: 'Erro ao carregar membros',
+      description: loadError.message,
+      variant: 'destructive',
+    })
+  }, [loadError, toast])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

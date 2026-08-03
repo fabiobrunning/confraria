@@ -113,10 +113,10 @@ export default function AuthPage() {
           {/* Logo */}
           <div className="flex flex-col items-center gap-3">
             <Image
-              src="/logo-confraria.svg"
+              src="/logo-confraria.png"
               alt="Confraria Pedra Branca"
-              width={160}
-              height={48}
+              width={192}
+              height={192}
               className="h-12 w-auto"
               priority
             />

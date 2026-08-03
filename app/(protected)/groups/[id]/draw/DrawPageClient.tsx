@@ -1,10 +1,16 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { DrawMachine } from '@/components/draw/DrawMachine'
-import { DrawPresentation } from '@/components/draw/DrawPresentation'
+// Fullscreen presentation mode is opened on demand and never server-rendered,
+// so it is kept out of the initial bundle of the draw route.
+const DrawPresentation = dynamic(
+  () => import('@/components/draw/DrawPresentation').then((m) => m.DrawPresentation),
+  { ssr: false }
+)
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'

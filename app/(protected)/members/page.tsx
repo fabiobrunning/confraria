@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
+import { useQueryClient } from '@tanstack/react-query'
 import { useAdmin } from '@/hooks/use-admin'
+import { useProfiles } from '@/hooks/use-members'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -44,8 +46,8 @@ type Profile = Tables<'profiles'>
 
 export default function MembersPage() {
   const { isAdmin } = useAdmin()
-  const [members, setMembers] = useState<Profile[]>([])
-  const [loading, setLoading] = useState(true)
+  const queryClient = useQueryClient()
+  const { data: members = [], isLoading: loading, error: loadError } = useProfiles<Profile>()
   const [searchQuery, setSearchQuery] = useState('')
   const [editDialogOpen, setEditDialogOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
@@ -56,31 +58,20 @@ export default function MembersPage() {
 
   const { toast } = useToast()
 
-  useEffect(() => {
-    loadMembers()
-  }, [])
-
-  const loadMembers = async () => {
-    try {
-      setLoading(true)
-      const response = await fetch('/api/members')
-      const data = await response.json()
-
-      if (response.ok) {
-        setMembers(data.profiles)
-      } else {
-        throw new Error(data.error)
-      }
-    } catch (error) {
-      toast({
-        title: 'Erro ao carregar membros',
-        description: error instanceof Error ? error.message : 'Erro desconhecido',
-        variant: 'destructive',
-      })
-    } finally {
-      setLoading(false)
-    }
+  // React Query owns the fetch; mutations just invalidate the cache so the
+  // list refetches once, instead of every mount re-hitting /api/members.
+  const loadMembers = () => {
+    queryClient.invalidateQueries({ queryKey: ['profiles'] })
   }
+
+  useEffect(() => {
+    if (!loadError) return
+    toast({
+      title: 'Erro ao carregar membros',
+      description: loadError.message,
+      variant: 'destructive',
+    })
+  }, [loadError, toast])
 
   const handleEditClick = (member: Profile) => {
     setSelectedMember(member)

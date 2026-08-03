@@ -222,6 +222,8 @@ export default function HomePage() {
         <div className="relative w-full aspect-video md:aspect-auto md:h-[92dvh]">
           <video
             autoPlay muted loop playsInline
+            preload="metadata"
+            poster="/videos/hero-poster.jpg"
             className="absolute inset-0 w-full h-full object-cover object-bottom"
             src="/videos/hero.mp4"
           />

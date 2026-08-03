@@ -61,15 +61,28 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
+  /*
+   * Only the authenticated surface runs through the middleware.
+   *
+   * Every matched request pays a network roundtrip to Supabase Auth
+   * (`supabase.auth.getUser()` validates the JWT server-side), so public
+   * routes — `/`, `/quero-conhecer`, `/rsvp/[eventId]` — are deliberately
+   * left out: they read no session and were paying that latency for nothing.
+   *
+   * `/auth` stays matched because the middleware redirects already-signed-in
+   * visitors away from the login page.
+   *
+   * Keep this list in sync with `protectedRoutes` above.
+   */
   matcher: [
-    /*
-     * Match all request paths except:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - public folder
-     * - api routes (handled separately)
-     */
-    '/((?!_next/static|_next/image|favicon.ico|api|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/auth',
+    '/dashboard/:path*',
+    '/members/:path*',
+    '/companies/:path*',
+    '/groups/:path*',
+    '/profile/:path*',
+    '/pre-register/:path*',
+    '/admin/:path*',
+    '/business-transactions/:path*',
   ],
 }
