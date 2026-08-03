@@ -46,6 +46,16 @@ interface DrawMachineProps {
   ) => Promise<{ winningNumber: number; groupClosed?: boolean } | null>
   /** Server-side flow: called after the winner is committed and revealed. */
   onRevealed?: (winner: number) => void
+  /**
+   * Sorteio por eliminação (serverMode): cotas que já saíram nesta rodada e não
+   * voltam ao bolo. A rodada é dona do DrawPageClient, para ser compartilhada
+   * com o modo apresentação.
+   */
+  eliminated?: { quotaId: string; number: number }[]
+  /** Tira a bola atual do bolo — usado quando o admin sorteia de novo. */
+  onEliminate?: (quotaId: string, quotaNumber: number) => void
+  /** Devolve todas as bolas ao bolo e recomeça a rodada. */
+  onResetRound?: () => void
   minDraws?: number
   disabled?: boolean
 }
@@ -59,6 +69,9 @@ export function DrawMachine({
   previewWinner,
   commitWinner,
   onRevealed,
+  eliminated = [],
+  onEliminate,
+  onResetRound,
   minDraws = 1,
   disabled = false,
 }: DrawMachineProps) {
@@ -87,11 +100,32 @@ export function DrawMachine({
   const [committing, setCommitting] = useState(false)
   const animationRef = useRef<NodeJS.Timeout | null>(null)
 
+  // Bolas já eliminadas nesta rodada (serverMode). No fluxo legado client-side
+  // esse papel é do drawnNumbers local.
+  const eliminatedNumbers = eliminated.map((e) => e.number)
+
   const remainingNumbers = availableNumbers.filter(
-    (n) => !drawnNumbers.includes(n) && !excludedNumbers.includes(n)
+    (n) =>
+      !excludedNumbers.includes(n) &&
+      (serverMode ? !eliminatedNumbers.includes(n) : !drawnNumbers.includes(n))
   )
   const canFinish = drawnNumbers.length >= minDraws && remainingNumbers.length > 0
   const canDraw = remainingNumbers.length > 0 && !winner
+
+  // Sequência mostrada em tela. Em serverMode a rodada são os eliminados, com o
+  // ganhador anexado no fim depois do commit (só para leitura — a sequência não
+  // é gravada no banco, por decisão do operador).
+  const roundNumbers = serverMode
+    ? winner !== null
+      ? [...eliminatedNumbers, winner]
+      : eliminatedNumbers
+    : drawnNumbers
+
+  // Sortear de novo elimina a bola atual. Só faz sentido se sobrar pelo menos
+  // uma outra para sair — senão o servidor responderia all_quotas_drawn.
+  const canSpinAgain = serverMode
+    ? remainingNumbers.length > (pendingWinner !== null ? 1 : 0)
+    : canDraw
 
   // Cleanup on unmount
   useEffect(() => {
@@ -181,6 +215,12 @@ export function DrawMachine({
       clearInterval(animationRef.current)
       animationRef.current = null
     }
+    // Sorteio por eliminação: sortear de novo significa que o cotista da bola
+    // atual não está presente. A bola sai do bolo e não volta nesta rodada.
+    // (No banco ela segue `active` — volta a participar no próximo sorteio.)
+    if (pendingWinner !== null && pendingQuotaId !== null) {
+      onEliminate?.(pendingQuotaId, pendingWinner)
+    }
     setShowCelebration(false)
     setPendingWinner(null)
     setPendingQuotaId(null)
@@ -205,7 +245,12 @@ export function DrawMachine({
     const finalWinner = res.winningNumber
     const finalQuotaId = res.winningQuotaId
     const seed = res.seed
-    const pool = availableNumbers.length > 0 ? availableNumbers : [finalWinner]
+    // Bolas que rodam na animação: só as que ainda estão em jogo. Bola já
+    // eliminada não deve reaparecer girando — confunde quem está assistindo.
+    const spinPool = remainingNumbers.length > 0 ? remainingNumbers : [finalWinner]
+    const pool = spinPool.includes(finalWinner)
+      ? spinPool
+      : [...spinPool, finalWinner]
 
     let contador = 0
     const totalAnimacoes = 40
@@ -229,7 +274,16 @@ export function DrawMachine({
     }, 60)
 
     animationRef.current = intervaloAnimacao as any
-  }, [isSpinning, committing, winner, previewWinner, availableNumbers])
+  }, [
+    isSpinning,
+    committing,
+    winner,
+    previewWinner,
+    remainingNumbers,
+    pendingWinner,
+    pendingQuotaId,
+    onEliminate,
+  ])
 
   // 2-step server flow — STEP 2 (commit): the ONLY step that persists the draw
   // and contemplates the quota. The server re-derives the winner from the seed.
@@ -259,7 +313,9 @@ export function DrawMachine({
 
     const committed = res.winningNumber
     setCurrentNumber(committed)
-    setDrawnNumbers([committed])
+    // NÃO sobrescreve a sequência da rodada: em serverMode ela é derivada de
+    // `eliminated` + o ganhador (ver roundNumbers). Zerar aqui apagava da tela
+    // as bolas que já tinham saído.
     setWinner(committed)
     setPendingWinner(null)
     setPendingQuotaId(null)
@@ -310,7 +366,9 @@ export function DrawMachine({
     setPendingQuotaId(null)
     setPendingSeed(null)
     setCommitting(false)
-  }, [])
+    // Devolve as bolas eliminadas ao bolo — nova rodada começa completa.
+    onResetRound?.()
+  }, [onResetRound])
 
   return (
     <Card className="w-full max-w-2xl mx-auto overflow-hidden">
@@ -533,15 +591,15 @@ export function DrawMachine({
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <p className="text-sm font-medium text-muted-foreground">
-              Numeros sorteados:
+              {serverMode ? 'Bolas desta rodada:' : 'Numeros sorteados:'}
             </p>
             <Badge variant="outline" className="text-xs">
-              {drawnNumbers.length} sorteado(s)
+              {roundNumbers.length} sorteado(s)
             </Badge>
           </div>
           <div className="flex flex-wrap gap-3 min-h-[60px] p-3 bg-glass border border-white/[0.06] rounded-lg">
             <AnimatePresence>
-              {drawnNumbers.map((num, idx) => {
+              {roundNumbers.map((num, idx) => {
                 const ownerName = getOwnerName(num)
                 return (
                   <motion.div
@@ -560,7 +618,10 @@ export function DrawMachine({
                       }`}
                     >
                       {num}
-                      {idx === drawnNumbers.length - 1 && !winner && (
+                      {serverMode && num !== winner && (
+                        <span className="ml-1 text-xs opacity-70">(fora)</span>
+                      )}
+                      {!serverMode && idx === roundNumbers.length - 1 && !winner && (
                         <span className="ml-1 text-xs opacity-70">(último)</span>
                       )}
                     </Badge>
@@ -571,7 +632,7 @@ export function DrawMachine({
                 )
               })}
             </AnimatePresence>
-            {drawnNumbers.length === 0 && (
+            {roundNumbers.length === 0 && (
               <p className="font-brand text-sm text-muted-foreground italic">
                 Nenhum número sorteado ainda
               </p>
@@ -584,11 +645,7 @@ export function DrawMachine({
           <Button
             onClick={serverMode ? runPreview : startDraw}
             disabled={
-              disabled ||
-              isSpinning ||
-              committing ||
-              !!winner ||
-              (!serverMode && !canDraw)
+              disabled || isSpinning || committing || !!winner || !canSpinAgain
             }
             size="lg"
             className="flex-1 text-lg h-14"
@@ -606,7 +663,9 @@ export function DrawMachine({
             ) : (
               <>
                 <Dices className="mr-2 h-5 w-5" />
-                {serverMode && pendingWinner !== null ? 'SORTEAR NOVAMENTE' : 'SORTEAR'}
+                {serverMode && pendingWinner !== null
+                  ? 'NÃO ESTÁ — SORTEAR DE NOVO'
+                  : 'SORTEAR'}
               </>
             )}
           </Button>
@@ -630,6 +689,20 @@ export function DrawMachine({
                   CONFIRMAR GANHADOR
                 </>
               )}
+            </Button>
+          )}
+
+          {/* Reinicia a rodada devolvendo as bolas eliminadas ao bolo. */}
+          {serverMode && eliminatedNumbers.length > 0 && !winner && (
+            <Button
+              onClick={reset}
+              disabled={disabled || isSpinning || committing}
+              variant="outline"
+              size="lg"
+              className="text-lg h-14"
+            >
+              <RotateCcw className="mr-2 h-5 w-5" />
+              REINICIAR RODADA
             </Button>
           )}
 
@@ -662,12 +735,23 @@ export function DrawMachine({
         {/* Progress Info */}
         <div className="text-center text-sm text-muted-foreground space-y-1">
           <p>
-            Cotas disponiveis: {remainingNumbers.length}
-            {drawnNumbers.length > 0 && ` (${availableNumbers.length} total)`}
+            Cotas ainda no bolo: {remainingNumbers.length}
+            {eliminatedNumbers.length > 0 &&
+              ` de ${availableNumbers.length} (${eliminatedNumbers.length} fora nesta rodada)`}
           </p>
           {serverMode && pendingWinner !== null && !winner && (
             <p className="font-brand text-primary/70 text-xs uppercase tracking-wide">
-              Sorteie de novo ou confirme para contemplar a cota
+              Cotista presente? Confirme. Ausente? Sorteie de novo — esta bola sai do bolo
+            </p>
+          )}
+          {serverMode && !canSpinAgain && !winner && pendingWinner !== null && (
+            <p className="font-brand text-amber-500/80 text-xs uppercase tracking-wide">
+              Última cota no bolo — só resta confirmar ou reiniciar a rodada
+            </p>
+          )}
+          {serverMode && eliminatedNumbers.length > 0 && !winner && (
+            <p className="font-brand text-muted-foreground text-xs">
+              Cotas fora saem só desta rodada — voltam a participar no próximo sorteio
             </p>
           )}
           {!serverMode && canFinish && !winner && (

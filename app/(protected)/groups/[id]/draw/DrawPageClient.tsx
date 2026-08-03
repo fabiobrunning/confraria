@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -61,6 +62,21 @@ export default function DrawPageClient({
   const [saving, setSaving] = useState(false)
   const [presenting, setPresenting] = useState(false)
   const [savedDraw, setSavedDraw] = useState<Draw | null>(existingDraw)
+  // Rodada corrente do sorteio por eliminação: cotas que já saíram e não voltam
+  // ao bolo até o fim da rodada. Vive AQUI (e não dentro de cada componente)
+  // para que a máquina normal e o modo apresentação compartilhem a mesma
+  // rodada — o admin pode alternar entre os dois sem perder as bolas já
+  // sorteadas. É estado efêmero de tela: nada disso é gravado, e uma cota
+  // eliminada hoje continua `active` e volta a participar no próximo sorteio.
+  const [eliminated, setEliminated] = useState<
+    { quotaId: string; number: number }[]
+  >([])
+  // Espelho síncrono de `eliminated`. Os componentes chamam onEliminate() e
+  // previewWinner() no mesmo tick — o state ainda não re-renderizou nesse
+  // instante, então ler o state aqui mandaria a lista desatualizada para o
+  // servidor e a bola recém-eliminada continuaria no bolo. A ref é a fonte de
+  // verdade na hora de montar a requisição.
+  const eliminatedRef = useRef<{ quotaId: string; number: number }[]>([])
   // Result of the last server draw, stashed so onRevealed can read groupClosed.
   const lastResultRef = useRef<{
     draw?: Draw
@@ -84,11 +100,10 @@ export default function DrawPageClient({
   const quotaNameByNumber = (n: number): string | null =>
     quotas.find((q) => q.quota_number === n)?.name ?? null
 
-  // 2-step server flow. previewWinner() picks a candidate winner WITHOUT
-  // writing anything (the admin can re-draw freely); it returns the winning
-  // number + the seed. commitWinner(seed) is the only step that persists the
-  // draw and contemplates the quota — the server re-derives the winner from the
-  // seed, so the client never supplies it.
+  // Sorteio por eliminação, passo 1. previewWinner() não grava nada: escolhe um
+  // candidato no servidor entre as cotas ativas MENOS as já eliminadas nesta
+  // rodada. O admin pode sortear de novo à vontade — a cada nova bola, a
+  // anterior sai do bolo (ver eliminateCandidate). Só commitWinner() persiste.
   const previewWinner = async (): Promise<{
     winningNumber: number
     winningQuotaId: string
@@ -97,6 +112,10 @@ export default function DrawPageClient({
     try {
       const response = await fetch(`/api/draws/${group.id}/preview`, {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          excludedQuotaIds: eliminatedRef.current.map((e) => e.quotaId),
+        }),
       })
       const data = await response.json()
       if (!response.ok) {
@@ -116,6 +135,23 @@ export default function DrawPageClient({
       })
       return null
     }
+  }
+
+  // Tira a bola atual do bolo da rodada. Chamado quando o admin sorteia de novo
+  // sem confirmar — na prática, quando o cotista da vez não está presente.
+  const eliminateCandidate = (quotaId: string, quotaNumber: number) => {
+    if (eliminatedRef.current.some((e) => e.quotaId === quotaId)) return
+    eliminatedRef.current = [
+      ...eliminatedRef.current,
+      { quotaId, number: quotaNumber },
+    ]
+    setEliminated(eliminatedRef.current)
+  }
+
+  // Devolve todas as bolas ao bolo e recomeça a rodada do zero.
+  const resetRound = () => {
+    eliminatedRef.current = []
+    setEliminated([])
   }
 
   const commitWinner = async (
@@ -182,6 +218,9 @@ export default function DrawPageClient({
           availableNumbers={availableNumbers}
           previewWinner={previewWinner}
           commitWinner={commitWinner}
+          eliminated={eliminated}
+          onEliminate={eliminateCandidate}
+          onResetRound={resetRound}
           onRevealed={handleRevealed}
           onExit={() => setPresenting(false)}
         />
@@ -290,6 +329,9 @@ export default function DrawPageClient({
           quotaOwners={quotaOwners}
           previewWinner={previewWinner}
           commitWinner={commitWinner}
+          eliminated={eliminated}
+          onEliminate={eliminateCandidate}
+          onResetRound={resetRound}
           onRevealed={handleRevealed}
           disabled={saving}
         />

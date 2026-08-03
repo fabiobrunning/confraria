@@ -34,6 +34,16 @@ interface DrawPresentationProps {
   ) => Promise<{ winningNumber: number; groupClosed?: boolean } | null>
   /** Called after the winner is committed. */
   onRevealed?: (winner: number) => void
+  /**
+   * Sorteio por eliminação — rodada corrente, compartilhada com a DrawMachine
+   * (o dono do estado é o DrawPageClient). Bolas que já saíram não voltam ao
+   * bolo até o fim da rodada.
+   */
+  eliminated?: { quotaId: string; number: number }[]
+  /** Tira a bola atual do bolo — o cotista da vez não está presente. */
+  onEliminate?: (quotaId: string, quotaNumber: number) => void
+  /** Devolve todas as bolas ao bolo e recomeça a rodada. */
+  onResetRound?: () => void
   /** Exit presentation (fullscreen) mode. */
   onExit: () => void
 }
@@ -51,6 +61,9 @@ export function DrawPresentation({
   previewWinner,
   commitWinner,
   onRevealed,
+  eliminated = [],
+  onEliminate,
+  onResetRound,
   onExit,
 }: DrawPresentationProps) {
   const [spinning, setSpinning] = useState(false)
@@ -70,10 +83,29 @@ export function DrawPresentation({
   const quotaName = (n: number | null): string | null =>
     n == null ? null : quotaOwners.find((q) => q.number === n)?.quotaName ?? null
 
+  // Bolas ainda no bolo desta rodada.
+  const eliminatedNumbers = eliminated.map((e) => e.number)
+  const remainingNumbers = availableNumbers.filter(
+    (n) => !eliminatedNumbers.includes(n)
+  )
+  // Sortear de novo elimina a bola atual: só faz sentido se sobrar outra.
+  const canSpinAgain =
+    remainingNumbers.length > (pendingWinner !== null ? 1 : 0)
+
   // STEP 1 (preview): spin and reveal a candidate. Nothing is persisted.
   const runDraw = useCallback(async () => {
     if (spinning || committing) return
     if (timerRef.current) clearInterval(timerRef.current)
+    // Sorteio por eliminação: sortear de novo = o cotista da bola atual não
+    // está presente. A bola sai do bolo e não volta nesta rodada (no banco
+    // segue `active` — volta a participar no próximo sorteio).
+    if (winner !== null) {
+      // Já houve ganhador confirmado: sortear agora abre uma RODADA NOVA, então
+      // as bolas eliminadas na anterior voltam todas ao bolo.
+      onResetRound?.()
+    } else if (pendingWinner !== null && pendingQuotaId !== null) {
+      onEliminate?.(pendingQuotaId, pendingWinner)
+    }
     setWinner(null)
     setPendingWinner(null)
     setPendingQuotaId(null)
@@ -87,8 +119,12 @@ export function DrawPresentation({
     }
     const serverWinner = res.winningNumber
 
-    const pool =
-      availableNumbers.length > 0 ? availableNumbers : [serverWinner]
+    // Só as bolas ainda em jogo giram na tela — bola eliminada não reaparece.
+    const spinPool =
+      remainingNumbers.length > 0 ? remainingNumbers : [serverWinner]
+    const pool = spinPool.includes(serverWinner)
+      ? spinPool
+      : [...spinPool, serverWinner]
     const duration = 3600
     const interval = 80
     let elapsed = 0
@@ -107,7 +143,17 @@ export function DrawPresentation({
         setSpinning(false)
       }
     }, interval)
-  }, [spinning, committing, previewWinner, availableNumbers])
+  }, [
+    spinning,
+    committing,
+    previewWinner,
+    remainingNumbers,
+    winner,
+    pendingWinner,
+    pendingQuotaId,
+    onEliminate,
+    onResetRound,
+  ])
 
   // STEP 2 (commit): contemplate the candidate on the server.
   const runConfirm = useCallback(async () => {
@@ -163,7 +209,9 @@ export function DrawPresentation({
             {groupName}
           </p>
           <p className="text-muted-foreground text-xs mt-0.5">
-            {availableNumbers.length} cotas participantes
+            {eliminatedNumbers.length > 0
+              ? `${remainingNumbers.length} de ${availableNumbers.length} cotas no bolo · ${eliminatedNumbers.length} fora nesta rodada`
+              : `${availableNumbers.length} cotas participantes`}
           </p>
         </div>
         <Button
@@ -279,7 +327,7 @@ export function DrawPresentation({
 
           <Button
             onClick={runDraw}
-            disabled={spinning || committing}
+            disabled={spinning || committing || (winner == null && !canSpinAgain)}
             variant={pendingWinner != null && winner == null ? 'outline' : 'default'}
             className={[
               'h-16 px-12 text-lg font-brand uppercase tracking-widest',
@@ -291,12 +339,20 @@ export function DrawPresentation({
                 <span className="w-5 h-5 border-2 border-black/30 border-t-black rounded-full animate-spin" />
                 Sorteando...
               </span>
-            ) : winner != null || pendingWinner != null ? (
-              'Sortear novamente'
+            ) : winner != null ? (
+              'Novo sorteio'
+            ) : pendingWinner != null ? (
+              'Não está — sortear de novo'
             ) : (
               'Iniciar sorteio'
             )}
           </Button>
+
+          {winner == null && pendingWinner != null && !canSpinAgain && (
+            <p className="font-brand text-amber-500/80 text-xs uppercase tracking-widest">
+              Última cota no bolo
+            </p>
+          )}
 
           {winner != null && (
             <Button variant="outline" onClick={copyWinnerMessage} className="gap-2">
