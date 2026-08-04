@@ -20,6 +20,7 @@ tsconfig.tsbuildinfo
 playwright-report/
 test-results/
 .next/
+.next.bak*/
 
 # Package manager duplicates
 bun.lockb

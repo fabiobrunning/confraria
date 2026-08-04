@@ -42,15 +42,15 @@ Core business feature. Admin creates a pre-registration → system generates a 1
 
 ### Draw (Sorteio) System — 2-step flow
 
-The consortium draw is **admin-only** and split into two explicit steps so the admin can spin the machine as many times as they want and only contemplate a quota on confirmation. This replaced the earlier single-click atomic flow (EPIC-4, `execute_draw`), which contemplated on the first click.
+The consortium draw is **admin-only** and split into two explicit steps so the admin can spin the machine as many times as they want and only contemplate a quota on confirmation. The draw is **by elimination**: a ball that comes out does not go back into the pool *for that round*. The earlier single-click atomic flow (EPIC-4, `execute_draw`) contemplated on the first click and was dropped entirely in migration `20260804120000`.
 
-**Postgres RPCs** (`SECURITY DEFINER`, `is_admin()`-gated; migrations `20260717120000` + `20260717130000`):
-- `preview_draw(group)` — picks a candidate winner among active quotas via seeded random. **Read-only: writes nothing, contemplates nothing.** Returns `{ winningNumber, winningQuotaId, seed, pool }`.
+**Postgres RPCs** (`SECURITY DEFINER`, `is_admin()`-gated; migrations `20260717120000` + `20260717130000` + `20260803120000`):
+- `preview_draw(group, excludedQuotaIds[])` — picks a candidate winner among active quotas **minus the ones already drawn in this round** via seeded random. **Read-only: writes nothing, contemplates nothing.** Returns `{ winningNumber, winningQuotaId, seed, pool }`. Raises `all_quotas_drawn` when every active quota already came out this round (distinct from `no_active_quotas`, which means the group is exhausted).
 - `commit_draw(group, winningQuotaId, seed)` — the ONLY mutating step. Persists **exactly the previewed quota** (validated active + in group), contemplates it, closes the group when active quotas hit zero, and stores `seed` for audit. It does NOT re-derive the winner from the seed — that was tried and rejected because `setseed()+ORDER BY random()` is not deterministic across pooled connections, so the confirmed winner could differ from the previewed candidate.
-- `execute_draw(group)` — legacy single-step RPC, kept for backward compat, **no longer used**.
+- Elimination lives **in the round, not in the database**: an eliminated quota stays `active` and is back in the pool next month. Only the winner is persisted — the sequence is not (operator decision).
 - `delete_quota(quota_id)` (migration `20260717140000`) — admin deletes an **active** quota, renumbers the remaining quotas contiguously `1..N` (operator decision: sequential, no gaps), and recomputes `groups.total_quotas` + `asset_value` (= `monthly_value × total_quotas`) → fewer installments + smaller prize. Blocks deleting a contemplated quota or the last quota. Called from `GroupDetailClient.tsx` via `supabase.rpc` behind a confirmation `AlertDialog`.
 
-**API routes**: `POST /api/draws/[groupId]/preview` and `POST /api/draws/[groupId]/commit` (body `{ winningQuotaId, seed }`). Errors mapped: `forbidden`→403, `no_active_quotas`→400, `invalid_quota`→409.
+**API routes**: `POST /api/draws/[groupId]/preview` (body `{ excludedQuotaIds?: string[] }`) and `POST /api/draws/[groupId]/commit` (body `{ winningQuotaId, seed }`). Errors mapped: `forbidden`→403, `no_active_quotas`→400, `all_quotas_drawn`→409, `invalid_quota`→409.
 
 **UI** (`components/draw/DrawMachine.tsx` = normal machine, `DrawPresentation.tsx` = fullscreen "Modo Apresentação"): "Sortear"/"Sortear novamente" calls preview and shows a candidate (nothing saved); "Confirmar Ganhador" calls commit. `app/(protected)/groups/[id]/draw/page.tsx` loads ALL quotas of the group (not just active) so quota names resolve after `router.refresh()`; the active-only pool is derived client-side. The winner display uses the quota's custom `name` when set, else `#quota_number`.
 

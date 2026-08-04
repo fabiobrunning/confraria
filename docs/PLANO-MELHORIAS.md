@@ -253,7 +253,7 @@ Lacunas que o próprio código sugere — o dado existe, falta a tela:
 
 | # | Tarefa | Origem |
 |---|---|---|
-| 5.1 | **Configurar ESLint** — não existe `.eslintrc`; `npm run lint` cai no wizard interativo e nunca rodou | Onda 1 |
+| 5.1 | ✅ **Configurar ESLint** — feito em 2026-08-03 (ver nota abaixo) | Onda 1 |
 | 5.2 | **Consertar os 13 testes E2E quebrados** — validam UI antiga, falham desde antes da Onda 1 | Onda 1 |
 | 5.3 | **Documentar `npx playwright install`** no setup — o navegador não vinha instalado | Onda 1 |
 | 5.4 | **Decidir sobre `MembersList.tsx` + `useMembers`** — código morto escrito contra uma API inexistente. Ou remover, ou implementar paginação/busca no `GET /api/members` e ligar o componente | Onda 1 |
@@ -263,6 +263,16 @@ Lacunas que o próprio código sugere — o dado existe, falta a tela:
 | 5.8 | Resolver duplicação de migration `create_prospects_table` | P16 |
 | 5.9 | Remover as 7 libs shadcn não usadas | P7 |
 | 5.10 | Revisar os 3 arquivos acima de 780 linhas | — |
+| 5.11 | **Tipar os 92 `any` explícitos** (35 arquivos) e só então ligar `@typescript-eslint/no-explicit-any` | 5.1 |
+| 5.12 | **Resolver os 4 avisos de `react-hooks/exhaustive-deps`** — um por vez, cada um muda comportamento de render | 5.1 |
+
+#### Nota sobre 5.1 — o que era e o que ficou
+
+O diagnóstico original ("não existe `.eslintrc`") estava certo na conclusão e incompleto na causa. Existia um `eslint.config.js`, mas **inerte por dois motivos independentes**: era flat config e o ESLint instalado é o 8.57, que só lê flat config com `ESLINT_USE_FLAT_CONFIG=true`; e importava `typescript-eslint` e `eslint-plugin-react-refresh`, que nem estão no `package.json`. Era resíduo do projeto Vite original — ignorava `dist/`, diretório que não existe aqui. Como o Next não achava config reconhecível, `next lint` abria o wizard de setup e o comando nunca terminava.
+
+Feito: `.eslintrc.json` estendendo `next/core-web-vitals` (o `eslint-config-next` 14.2.35 já estava instalado, casando com o Next 14), `eslint.config.js` removido, e um `eslint-disable-next-line` órfão apagado em `app/api/events/route.ts` — apontava para `@typescript-eslint/no-explicit-any`, regra que esta config não liga, e por isso virava **erro** de "rule not found".
+
+Estado: `npm run lint` sai com código 0, 4 avisos de `exhaustive-deps` e nenhum erro. Os avisos são reais e ficaram para 5.12 — mexer em array de dependência de hook altera quando o efeito roda, e não é coisa de fazer em lote no mesmo commit que arruma configuração.
 
 ---
 

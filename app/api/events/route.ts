@@ -90,7 +90,6 @@ export async function GET(request: NextRequest) {
     const status = url.searchParams.get('status')
     const offset = (page - 1) * limit
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let query = (supabase.from('events' as any) as any)
       .select('*, event_confirmations(confirmed_count)', { count: 'exact' })
 

@@ -1,6 +1,6 @@
 # Estado do Projeto — Ponto de Continuação
 
-> Atualizado em 2026-08-03. Este arquivo registra onde paramos para retomar o trabalho em sessões futuras. Ao concluir uma frente, atualize as seções abaixo.
+> Atualizado em 2026-08-04. Este arquivo registra onde paramos para retomar o trabalho em sessões futuras. Ao concluir uma frente, atualize as seções abaixo.
 
 ## Onde estamos
 
@@ -34,6 +34,17 @@
    - A rodada vive no `DrawPageClient` e é compartilhada com o modo apresentação — alternar entre os dois não perde as bolas já sorteadas
    - Gotcha: `onEliminate()` e `previewWinner()` rodam no mesmo tick, então `eliminatedRef` (não o state) é a fonte de verdade ao montar a requisição — ler o state mandaria a lista desatualizada e a bola recém-eliminada voltaria ao bolo
    - A lógica de eliminação já existia como fluxo legado client-side (`remainingNumbers` / `drawnNumbers` / `finishDraw`), desligada desde que o `serverMode` passou a valer; foi **religada**, não reescrita
+
+9. **Limpeza do sorteio** (2026-08-04, migration `20260804120000` **aplicada no Supabase remoto**). Removido tudo que o fluxo aprovado não usa:
+
+   - `app/api/draws/[groupId]/execute/route.ts` — rota do sorteio de clique único. Nenhum código a chamava desde o split preview/commit (jul/2026).
+   - **Fluxo legado client-side do `DrawMachine.tsx`** — `startDraw()` (sorteava no browser), `finishDraw()`, o state `drawnNumbers`, e as props `onDrawComplete`, `onNumberDrawn`, `minDraws`, `excludedNumbers`. Com ele saiu a flag `serverMode` e os ramos `!serverMode` do JSX: o único consumidor (`DrawPageClient`) sempre passou `previewWinner` + `commitWinner`, então `serverMode` era constante `true` e o ramo legado era inalcançável. `previewWinner`/`commitWinner` viraram props **obrigatórias** — o tipo agora impede reintroduzir o modo client-side por engano. 766 → 631 linhas.
+   - Migration `20260804120000_drop_execute_draw.sql` — `DROP FUNCTION execute_draw()`. A "backward compatibility" citada na migration do split nunca teve consumidor (o único cliente do banco é este app), e uma RPC `SECURITY DEFINER` que contempla cota sem passar pela confirmação do admin é superfície de risco sem contrapartida.
+   - `CLAUDE.md` — a seção "Draw System" ainda descrevia `preview_draw(group)` sem o parâmetro de eliminação e listava `execute_draw` como RPC viva; corrigida, incluindo o erro `all_quotas_drawn`→409 que faltava no mapa das rotas.
+
+   Validado: `typecheck` exit 0, `build` compila, `lint` sem warning novo (seguem os 4 warnings pré-existentes de `react-hooks/exhaustive-deps`). O `DROP FUNCTION` rodou no remoto em 2026-08-04: a assinatura de 4 args já não existia (skip, como o comentário da migration previa) e `execute_draw(uuid)` saiu. **Não removido de propósito:** a coluna `draws.seed` + `algorithm = 'pg_setseed_random_v1'` — é auditoria decorativa (o próprio comentário da migration `20260717130000` admite que o seed não reproduz o resultado), mas há sorteios reais gravados com ela, e tirá-la exigiria mudar `preview_draw`, `commit_draw`, as duas rotas e os dois componentes de uma feature que ainda não foi exercitada em sorteio real. As menções a `execute_draw` em `docs/08-STORIES/EPIC-4-*` e `docs/brownfield-architecture*` ficaram: são registro histórico do que foi decidido, não documentação de código vivo.
+
+10. **Config do ESLint alinhada ao Next** (2026-08-04). O repo carregava `eslint.config.js` — flat config herdada de um projeto **Vite** (`globals.browser`, `eslint-plugin-react-refresh`, `js.configs.recommended`), que ignorava só `dist/` e não conhecia nenhuma regra do Next. Substituída por `.eslintrc.json` com `next/core-web-vitals` e `ignorePatterns` reais do projeto (`.next/`, `playwright-report/`, `test-results/`, `supabase/functions/`). Com isso o `eslint-disable @typescript-eslint/no-explicit-any` em `app/api/events/route.ts` virou órfão (a regra não existe mais nessa config) e saiu. `.next.bak*/` entrou no `.gitignore`.
 
 ## Próximo passo
 
