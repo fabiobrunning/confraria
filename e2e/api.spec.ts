@@ -79,3 +79,37 @@ test.describe('API — recuperação de senha', () => {
     expect(response.status()).toBe(200)
   })
 })
+
+test.describe('API — vitrine pública de empresas', () => {
+  test('GET /api/public/companies responde 200 sem sessão', async ({ request }) => {
+    const response = await request.get('/api/public/companies')
+    expect(response.status()).toBe(200)
+  })
+
+  test('GET /api/public/companies devolve empresas de verdade', async ({ request }) => {
+    // Guarda contra a falha silenciosa original: a rota selecionava uma coluna
+    // inexistente (`website`), o catch devolvia [] com status 200 e a vitrine
+    // ficava vazia em produção sem ninguém perceber. Lista vazia = regressão.
+    const response = await request.get('/api/public/companies')
+    const body = await response.json()
+
+    expect(Array.isArray(body)).toBe(true)
+    expect(body.length).toBeGreaterThan(0)
+    expect(body[0]).toHaveProperty('name')
+    expect(body[0]).toHaveProperty('instagram')
+  })
+
+  test('GET /api/public/companies não vaza dado sensível', async ({ request }) => {
+    // A vitrine é pública: só nome e Instagram. CNPJ, telefone, e-mail e
+    // endereço das empresas não podem sair por aqui.
+    const response = await request.get('/api/public/companies')
+    const body = await response.json()
+    const leaked = ['cnpj', 'phone', 'email', 'address', 'address_street', 'postal_code']
+
+    for (const company of body) {
+      for (const field of leaked) {
+        expect(company).not.toHaveProperty(field)
+      }
+    }
+  })
+})

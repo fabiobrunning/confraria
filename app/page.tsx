@@ -36,6 +36,26 @@ export default function HomePage() {
   const router = useRouter()
   const supabase = createClient()
 
+  const [companies, setCompanies] = useState<
+    { id: string; name: string; instagram: string | null }[]
+  >([])
+
+  // Vitrine pública de empresas da Confraria
+  useEffect(() => {
+    let active = true
+    fetch('/api/public/companies')
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (active) setCompanies(Array.isArray(data) ? data : [])
+      })
+      .catch(() => {
+        if (active) setCompanies([])
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
   // Fechar menu ao clicar fora
   useEffect(() => {
     if (!isMenuOpen) return
@@ -393,6 +413,57 @@ export default function HomePage() {
         </div>
       </section>
 
+
+      {/* ── EMPRESAS DA CONFRARIA ── */}
+      {companies.length > 0 && (
+        <section
+          id="empresas"
+          className="bg-background border-t border-white/[0.05] px-5 sm:px-8 py-20 sm:py-28"
+          aria-label="Empresas da Confraria Pedra Branca"
+        >
+          <div className="mx-auto max-w-7xl">
+            <p className="font-brand text-[10px] sm:text-xs uppercase tracking-[0.3em] text-white/20 mb-8 sm:mb-10">
+              Empresas da Confraria Pedra Branca
+            </p>
+            <div className="columns-1 sm:columns-2 md:columns-3 lg:columns-4 xl:columns-5 gap-0">
+              {companies.map((company, index) => {
+                // O handle vem inconsistente do cadastro: uns com "@", outros sem.
+                const handle = company.instagram?.trim().replace(/^@+/, '') || null
+
+                return (
+                  <div
+                    key={company.id}
+                    className="animate-fade-up opacity-0 break-inside-avoid"
+                    style={{ animationDelay: `${index * 35}ms`, animationFillMode: 'forwards' }}
+                  >
+                    {handle ? (
+                      <a
+                        href={`https://instagram.com/${handle}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group flex items-center justify-between px-4 py-4 sm:py-3.5
+                                   border border-white/[0.06] hover:border-primary/30
+                                   hover:bg-primary/[0.03] active:bg-primary/[0.06] transition-colors duration-300"
+                      >
+                        <span className="font-brand text-sm text-white/50 group-hover:text-primary transition-colors duration-300 truncate pr-2">
+                          {company.name.trim()}
+                        </span>
+                        <ArrowUpRight className="w-3.5 h-3.5 text-primary opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex-shrink-0" />
+                      </a>
+                    ) : (
+                      <div className="flex items-center px-4 py-4 sm:py-3.5 border border-white/[0.06]">
+                        <span className="font-brand text-sm text-white/25 truncate">
+                          {company.name.trim()}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* ── [4] FOOTER ── */}
       <footer className="bg-black border-t border-white/[0.04] py-10 sm:py-12">

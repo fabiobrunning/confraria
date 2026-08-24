@@ -33,3 +33,22 @@ test.describe('Landing Page', () => {
     await expect(page.getByPlaceholder('(00) 00000-0000')).toBeVisible()
   })
 })
+
+test.describe('Landing Page — vitrine de empresas', () => {
+  test('should list confraria companies on the public home', async ({ page }) => {
+    await page.goto('/')
+    const showcase = page.locator('section#empresas')
+    await expect(showcase).toBeVisible()
+    await expect(showcase.getByText('Empresas da Confraria Pedra Branca')).toBeVisible()
+
+    // A seção só renderiza com dados; vazia significa API quebrada.
+    const entries = showcase.locator('a, div.flex.items-center')
+    expect(await entries.count()).toBeGreaterThan(0)
+  })
+
+  test('company links point to a usable instagram url', async ({ page }) => {
+    await page.goto('/')
+    const firstLink = page.locator('section#empresas a').first()
+    await expect(firstLink).toHaveAttribute('href', /^https:\/\/instagram\.com\/[^@]/)
+  })
+})
