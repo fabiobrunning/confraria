@@ -4,25 +4,32 @@ test.describe('Landing Page', () => {
   test('should load with correct title and hero heading', async ({ page }) => {
     await page.goto('/')
     await expect(page).toHaveTitle(/Confraria/)
-    await expect(page.locator('h1')).toContainText('negócios com propósito')
+    await expect(page.locator('h1')).toContainText('CONFRARIA')
   })
 
-  test('should display navigation menu items', async ({ page }) => {
+  test('should explain the confraria and consortium model', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByText('NOSSAS EMPRESAS')).toBeVisible()
-    await expect(page.getByText('AREA DE MEMBRO')).toBeVisible()
-    await expect(page.getByText('QUERO CONHECER')).toBeVisible()
+    await expect(page.getByText('PESSOAS COM VISÃO')).toBeVisible()
+    await expect(page.getByText('Indicação')).toBeVisible()
+    await expect(page.getByText('Consórcios entre membros')).toBeVisible()
+    await expect(page.getByText('Exemplo Jet Ski')).toBeVisible()
   })
 
-  test('should navigate to prospect form', async ({ page }) => {
-    await page.goto('/quero-conhecer')
-    await expect(page.getByText('Confraria Pedra Branca')).toBeVisible()
-    await expect(page.getByText('online')).toBeVisible()
-  })
-
-  test('should have link to auth page in menu', async ({ page }) => {
+  test('should expose member login and WhatsApp inquiry actions', async ({ page }) => {
     await page.goto('/')
-    const link = page.locator('a[href="/auth"]')
-    await expect(link.first()).toBeAttached()
+
+    await page.getByRole('button', { name: 'Abrir menu' }).click()
+    await expect(page.getByText('Área de Membro')).toBeVisible()
+
+    const inquiryLink = page.getByRole('link', { name: /Quero conhecer/i }).first()
+    await expect(inquiryLink).toBeVisible()
+    await expect(inquiryLink).toHaveAttribute('href', /wa\.me/)
+  })
+
+  test('should open login modal from the page', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: /Sou membro/i }).click()
+    await expect(page.getByRole('heading', { name: 'Área de Membro' })).toBeVisible()
+    await expect(page.getByPlaceholder('(00) 00000-0000')).toBeVisible()
   })
 })

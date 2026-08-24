@@ -3,15 +3,15 @@ import { test, expect } from '@playwright/test'
 test.describe('Authentication - Login Page', () => {
   test('should display login form with phone and password fields', async ({ page }) => {
     await page.goto('/auth')
-    await expect(page.getByText('CONFRARIA PEDRA BRANCA')).toBeVisible()
-    await expect(page.getByText('Sistema de Gestao de Consorcios')).toBeVisible()
+    await expect(page.getByText('Área do Membro')).toBeVisible()
+    await expect(page.getByText('Acesso exclusivo')).toBeVisible()
     await expect(page.getByPlaceholder('(00) 00000-0000')).toBeVisible()
     await expect(page.getByRole('button', { name: /Entrar/i })).toBeVisible()
   })
 
   test('should show forgot password link', async ({ page }) => {
     await page.goto('/auth')
-    await expect(page.getByText(/Esqueci a senha/i)).toBeVisible()
+    await expect(page.getByText(/Esqueci minha senha/i)).toBeVisible()
   })
 })
 
@@ -20,11 +20,11 @@ test.describe('Authentication - Protected Route Redirects', () => {
     '/members',
     '/profile',
     '/dashboard',
-    '/companies',
     '/groups',
-    '/pre-register',
-    '/admin/prospects',
-    '/business-transactions',
+    '/groups/new',
+    '/members/new',
+    '/admin/events',
+    '/admin/consortium',
   ]
 
   for (const route of protectedRoutes) {
@@ -33,7 +33,7 @@ test.describe('Authentication - Protected Route Redirects', () => {
       await page.waitForURL(/\/auth/, { timeout: 10000 })
       expect(page.url()).toContain('/auth')
       // Verify login form is actually rendered after redirect
-      await expect(page.getByText('CONFRARIA PEDRA BRANCA')).toBeVisible()
+      await expect(page.getByText('Área do Membro')).toBeVisible()
     })
   }
 })
