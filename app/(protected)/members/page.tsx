@@ -195,7 +195,7 @@ export default function MembersPage() {
         description="Gerencie os membros do sistema"
         action={
           isAdmin && (
-            <Link href="/pre-register">
+            <Link href="/members/new">
               <Button>
                 <UserPlus className="mr-2 h-4 w-4" />
                 Novo Membro
@@ -231,7 +231,7 @@ export default function MembersPage() {
               message="Nenhum membro cadastrado"
               action={
                 isAdmin && (
-                  <Link href="/pre-register">
+                  <Link href="/members/new">
                     <Button>
                       <UserPlus className="mr-2 h-4 w-4" />
                       Cadastrar Primeiro Membro

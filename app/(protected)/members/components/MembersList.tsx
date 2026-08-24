@@ -11,7 +11,6 @@ import {
   Search,
   Phone,
   Instagram,
-  Building2,
   User,
   AlertCircle,
   Crown,
@@ -123,15 +122,6 @@ function MemberCard({ member, currentUserId }: { member: Member; currentUserId: 
                   </a>
                 )}
               </div>
-
-              {member.companies && member.companies.length > 0 && (
-                <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
-                  <Building2 className="h-3.5 w-3.5 flex-shrink-0" />
-                  <span className="truncate">
-                    {member.companies.map(c => c.name).join(', ')}
-                  </span>
-                </div>
-              )}
             </div>
           </div>
         </CardContent>

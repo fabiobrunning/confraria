@@ -8,20 +8,6 @@ interface PageProps {
   params: Promise<{ id: string }>
 }
 
-interface Company {
-  id: string
-  name: string
-  cnpj: string | null
-  phone: string | null
-  instagram: string | null
-  description: string | null
-}
-
-interface MemberCompany {
-  id: string
-  company: Company | null
-}
-
 interface MemberFromDB {
   id: string
   full_name: string
@@ -37,7 +23,6 @@ interface MemberFromDB {
   role: 'admin' | 'member'
   created_at: string
   updated_at: string
-  member_companies: MemberCompany[]
 }
 
 async function getMemberData(id: string) {
@@ -60,20 +45,7 @@ async function getMemberData(id: string) {
 
   const { data: member, error } = await supabase
     .from('profiles')
-    .select(`
-      *,
-      member_companies (
-        id,
-        company:companies (
-          id,
-          name,
-          cnpj,
-          phone,
-          instagram,
-          description
-        )
-      )
-    `)
+    .select('*')
     .eq('id', id)
     .single()
 
@@ -98,9 +70,6 @@ async function getMemberData(id: string) {
     role: memberData.role,
     created_at: memberData.created_at,
     updated_at: memberData.updated_at,
-    companies: memberData.member_companies
-      ?.map((mc) => mc.company)
-      .filter((c): c is Company => c !== null) || []
   }
 
   return {

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Plus, Dices } from 'lucide-react'
+import { Plus, Dices, ArrowUpRight } from 'lucide-react'
 import { PageContainer, PageHeader, EmptyState } from '@/components/layout'
 import { SearchBar } from '@/components/ui/search-bar'
 
@@ -39,57 +39,85 @@ function GroupCard({
       currency: 'BRL',
     }).format(value)
   }
+  const progressPercent =
+    group.total_quotas > 0
+      ? Math.min(
+          100,
+          Math.round((group.contemplated_quotas / group.total_quotas) * 100)
+        )
+      : 0
 
   return (
-    <Link href={isAdmin ? `/groups/${group.id}` : '#'}>
-      <Card className="hover:shadow-lg transition-shadow cursor-pointer h-full">
-        <CardHeader>
-          <div className="flex items-start justify-between">
-            <div>
-              <CardTitle className="text-lg">{group.name}</CardTitle>
-              <CardDescription>{group.total_quotas} cotas no total</CardDescription>
-            </div>
-            {isAdmin && group.active_quotas > 0 && (
-              <Link href={`/groups/${group.id}/draw`} onClick={(e) => e.stopPropagation()}>
-                <Button size="sm" variant="outline" className="gap-1">
-                  <Dices className="h-4 w-4" />
-                  Sortear
-                </Button>
-              </Link>
-            )}
+    <Card className="h-full">
+      <CardHeader>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <CardTitle className="text-lg">{group.name}</CardTitle>
+            <CardDescription>
+              {group.total_quotas} cotas · {formatCurrency(group.monthly_value)} por mês
+            </CardDescription>
           </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">Valor do Bem:</span>
-              <span className="font-semibold">{formatCurrency(group.asset_value)}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">Valor Mensal:</span>
-              <span className="font-semibold">{formatCurrency(group.monthly_value)}</span>
-            </div>
+          <Badge
+            variant={group.is_active ? 'default' : 'secondary'}
+            className="shrink-0"
+          >
+            {group.is_active ? 'Ativo' : 'Encerrado'}
+          </Badge>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
+            <p className="text-xs text-muted-foreground">Prêmio</p>
+            <p className="font-semibold">{formatCurrency(group.asset_value)}</p>
           </div>
+          <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
+            <p className="text-xs text-muted-foreground">Arrecadação mensal</p>
+            <p className="font-semibold">
+              {formatCurrency(group.monthly_value * group.total_quotas)}
+            </p>
+          </div>
+        </div>
 
-          <div className="pt-3 border-t space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <Badge variant="outline" className="bg-success/10 flex-1 justify-center">
-                {group.active_quotas} Ativas
-              </Badge>
-              <Badge variant="outline" className="bg-accent/10 flex-1 justify-center">
-                {group.contemplated_quotas} Contempladas
-              </Badge>
-            </div>
-            <Badge
-              variant={group.is_active ? 'default' : 'secondary'}
-              className="w-full justify-center"
-            >
-              {group.is_active ? 'Grupo Ativo' : 'Grupo Encerrado'}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <Badge variant="outline" className="bg-success/10 flex-1 justify-center">
+              {group.active_quotas} Ativas
+            </Badge>
+            <Badge variant="outline" className="bg-accent/10 flex-1 justify-center">
+              {group.contemplated_quotas} Contempladas
             </Badge>
           </div>
-        </CardContent>
-      </Card>
-    </Link>
+          <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
+            <div
+              className="h-full rounded-full bg-primary"
+              style={{
+                width: `${progressPercent}%`,
+              }}
+            />
+          </div>
+        </div>
+
+        {isAdmin && (
+          <div className="flex flex-col sm:flex-row gap-2">
+            <Button asChild variant="outline" className="flex-1">
+              <Link href={`/groups/${group.id}`}>
+                Editar
+                <ArrowUpRight className="h-4 w-4" />
+              </Link>
+            </Button>
+            {group.active_quotas > 0 && (
+              <Button asChild className="flex-1">
+                <Link href={`/groups/${group.id}/draw`}>
+                  <Dices className="h-4 w-4" />
+                  Sortear
+                </Link>
+              </Button>
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 
@@ -111,8 +139,8 @@ export default function GroupsPageClient({ groups, isAdmin }: GroupsPageClientPr
   return (
     <PageContainer>
       <PageHeader
-        title="Grupos de Consórcio"
-        description="Gerencie os grupos de consórcio"
+        title="Consórcios"
+        description="Grupos, cotas e sorteios da Confraria"
         action={
           isAdmin && (
             <Link href="/groups/new">

@@ -7,6 +7,7 @@ import { logActivity } from '@/lib/activity-log'
 const updateMemberSchema = z.object({
   full_name: z.string().min(1).optional(),
   phone: z.string().min(1).optional(),
+  role: z.enum(['admin', 'member']).optional(),
   instagram: z.string().optional().nullable(),
   address_street: z.string().optional().nullable(),
   address_number: z.string().optional().nullable(),
@@ -118,7 +119,7 @@ export async function DELETE(
 
     if (quotasCount && quotasCount > 0) {
       return NextResponse.json(
-        { error: 'Cannot delete member with existing quotas' },
+        { error: 'Não é possível excluir membro com cotas vinculadas.' },
         { status: 400 }
       )
     }

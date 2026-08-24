@@ -9,15 +9,12 @@ import { useToast } from '@/hooks/use-toast'
 import { useSidebarState } from '@/hooks/use-sidebar-state'
 import {
   Users,
-  Building2,
   LogOut,
-  UserPlus,
-  UserCheck,
   Menu,
-  TrendingUp,
   User,
   Coins,
   Calendar,
+  LayoutDashboard,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
@@ -59,6 +56,7 @@ export default function Sidebar({ role }: SidebarProps) {
 
   const navigationItems = useMemo(
     () => [
+      { path: '/dashboard', icon: LayoutDashboard, label: 'Painel' },
       { path: '/profile', icon: User, label: 'Meu Perfil' },
       { path: '/members', icon: Users, label: 'Membros' },
     ],
@@ -69,13 +67,8 @@ export default function Sidebar({ role }: SidebarProps) {
     () =>
       role === 'admin'
         ? [
-            { path: '/admin/companies', icon: Building2, label: 'Empresas' },
-            { path: '/groups', icon: Coins, label: 'Grupos e Cotas' },
-            { path: '/business-transactions', icon: TrendingUp, label: 'Transações de Negócios' },
+            { path: '/groups', icon: Coins, label: 'Consórcios' },
             { path: '/admin/events', icon: Calendar, label: 'Eventos' },
-            { path: '/admin/prospects', icon: UserCheck, label: 'Interessados' },
-            { path: '/admin/pending-members', icon: UserPlus, label: 'Membros Pendentes' },
-            { path: '/pre-register', icon: UserPlus, label: 'Pré-Cadastro' },
           ]
         : [],
     [role]

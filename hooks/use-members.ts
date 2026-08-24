@@ -2,14 +2,6 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 
-export interface Company {
-  id: string
-  name: string
-  cnpj?: string | null
-  phone?: string | null
-  instagram?: string | null
-}
-
 export interface MemberQuota {
   id: string
   quota_number: number
@@ -36,7 +28,6 @@ export interface Member {
   pre_registered: boolean
   created_at: string
   updated_at: string
-  companies: Company[]
   quotas: MemberQuota[]
 }
 

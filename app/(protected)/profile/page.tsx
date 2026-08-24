@@ -32,8 +32,10 @@ export default async function ProfilePage() {
     .single()
 
   if (profileError || !profile) {
-    // Se o perfil nao existir, redirecionar para pre-registro
-    redirect('/pre-register')
+    // Conta autenticada sem profile é estado inconsistente — só o admin cria
+    // membro (/members/new), então não há tela de autocadastro para onde mandar.
+    // O dashboard tolera profile ausente e não deixa o usuário preso num loop.
+    redirect('/dashboard')
   }
 
   // Buscar cotas do usuario

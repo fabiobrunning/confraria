@@ -19,6 +19,7 @@ export async function GET(_request: NextRequest) {
     const { data: profiles, error } = await supabase
       .from('profiles')
       .select('*')
+      .is('deleted_at', null)
       .order('created_at', { ascending: false })
 
     if (error) {
@@ -124,8 +125,12 @@ export async function POST(request: NextRequest) {
       metadata: { full_name, phone, role },
     })
 
+    // A senha temporária volta no response porque é a única vez que ela existe
+    // em claro — o admin precisa repassá-la ao membro. A rota é admin-only
+    // (checagem de role acima) e o membro troca a senha depois.
     return NextResponse.json({
       profile,
+      tempPassword,
       message: 'Member created successfully',
     })
   } catch (error) {

@@ -2,7 +2,7 @@
 
 export const dynamic = 'force-dynamic'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
@@ -18,14 +18,13 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
-import { ArrowLeft, Loader2 } from 'lucide-react'
+import { ArrowLeft, Calculator, Loader2 } from 'lucide-react'
 
 export default function GroupNewPage() {
   const [loading, setLoading] = useState(false)
   const [formData, setFormData] = useState({
     name: '',
     description: '',
-    asset_value: '',
     total_quotas: '',
     monthly_value: '',
     adjustment_type: 'none' as 'monthly' | 'annual' | 'none',
@@ -35,12 +34,27 @@ export default function GroupNewPage() {
   const { toast } = useToast()
   const supabase = createClient()
 
+  const totalQuotas = Number.parseInt(formData.total_quotas, 10) || 0
+  const monthlyValue = Number.parseFloat(formData.monthly_value) || 0
+  const calculatedAssetValue = useMemo(
+    () => totalQuotas * monthlyValue,
+    [totalQuotas, monthlyValue]
+  )
+
+  const formatCurrency = (value: number) =>
+    new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+    }).format(value)
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
 
     try {
-      const totalQuotas = parseInt(formData.total_quotas)
+      if (totalQuotas < 1 || monthlyValue <= 0) {
+        throw new Error('Informe quantidade de cotas e valor mensal válidos.')
+      }
 
       // 1. Criar o grupo
       const { data: groupData, error: groupError } = await (supabase
@@ -48,9 +62,9 @@ export default function GroupNewPage() {
         .insert({
           name: formData.name,
           description: formData.description || null,
-          asset_value: parseFloat(formData.asset_value),
+          asset_value: calculatedAssetValue,
           total_quotas: totalQuotas,
-          monthly_value: parseFloat(formData.monthly_value),
+          monthly_value: monthlyValue,
           adjustment_type: formData.adjustment_type,
           adjustment_value: formData.adjustment_value ? parseFloat(formData.adjustment_value) : 0,
           is_active: true,
@@ -109,7 +123,9 @@ export default function GroupNewPage() {
           <h1 className="text-2xl sm:text-3xl font-bold">
             Novo Grupo de Consorcio
           </h1>
-          <p className="text-muted-foreground">Cadastre um novo grupo</p>
+          <p className="text-muted-foreground">
+            Defina cotas, parcela mensal e prêmio do grupo
+          </p>
         </div>
       </div>
 
@@ -146,21 +162,6 @@ export default function GroupNewPage() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="asset_value">Valor do Bem *</Label>
-                <Input
-                  id="asset_value"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={formData.asset_value}
-                  onChange={(e) =>
-                    setFormData({ ...formData, asset_value: e.target.value })
-                  }
-                  required
-                  placeholder="Ex: 50000.00"
-                />
-              </div>
-              <div className="space-y-2">
                 <Label htmlFor="monthly_value">Valor Mensal *</Label>
                 <Input
                   id="monthly_value"
@@ -172,24 +173,40 @@ export default function GroupNewPage() {
                     setFormData({ ...formData, monthly_value: e.target.value })
                   }
                   required
-                  placeholder="Ex: 500.00"
+                  placeholder="Ex: 3000.00"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="total_quotas">Quantidade de Cotas *</Label>
+                <Input
+                  id="total_quotas"
+                  type="number"
+                  min="1"
+                  value={formData.total_quotas}
+                  onChange={(e) =>
+                    setFormData({ ...formData, total_quotas: e.target.value })
+                  }
+                  required
+                  placeholder="Ex: 35"
                 />
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="total_quotas">Quantidade de Cotas *</Label>
-              <Input
-                id="total_quotas"
-                type="number"
-                min="1"
-                value={formData.total_quotas}
-                onChange={(e) =>
-                  setFormData({ ...formData, total_quotas: e.target.value })
-                }
-                required
-                placeholder="Ex: 100"
-              />
+            <div className="rounded-lg border border-primary/20 bg-primary/[0.04] p-4">
+              <div className="flex items-start gap-3">
+                <div className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <Calculator className="h-4 w-4" />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">Prêmio calculado automaticamente</p>
+                  <p className="text-2xl font-semibold">
+                    {formatCurrency(calculatedAssetValue)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {totalQuotas || 0} cotas × {formatCurrency(monthlyValue)} por mês
+                  </p>
+                </div>
+              </div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">

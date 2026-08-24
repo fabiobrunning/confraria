@@ -1,9 +1,10 @@
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
-import { DashboardBusinessStats } from './DashboardBusinessStats'
 import { PageContainer } from '@/components/layout'
 import { GlassCard } from '@/components/ui/glass-card'
 import { DrawHistoryRow } from '@/components/ui/draw-history-row'
+import { Button } from '@/components/ui/button'
+import { Coins, UserPlus } from 'lucide-react'
 
 export default async function DashboardPage() {
   const supabase = await createClient()
@@ -21,7 +22,7 @@ export default async function DashboardPage() {
     nextDrawDate: string | null
   } = { groupName: null, quotaNumber: null, quotaName: null, monthlyValue: null, totalValue: null, nextDrawDate: null }
   let draws: { id: string; reference_month: string; winning_number: number; winner_name: string; contemplation_type?: string }[] = []
-  let adminStats = { members: 0, companies: 0, groups: 0, activeQuotas: 0 }
+  let adminStats = { members: 0, groups: 0, activeQuotas: 0 }
 
   if (user) {
     const { data: profileData } = await supabase
@@ -79,15 +80,13 @@ export default async function DashboardPage() {
     }
 
     if (isAdmin) {
-      const [membersRes, companiesRes, groupsRes, quotasRes] = await Promise.all([
+      const [membersRes, groupsRes, quotasRes] = await Promise.all([
         supabase.from('profiles').select('id', { count: 'exact', head: true }),
-        supabase.from('companies').select('id', { count: 'exact', head: true }),
         supabase.from('groups').select('id', { count: 'exact', head: true }),
         supabase.from('quotas').select('id', { count: 'exact', head: true }).eq('status', 'active'),
       ])
       adminStats = {
         members: membersRes.count ?? 0,
-        companies: companiesRes.count ?? 0,
         groups: groupsRes.count ?? 0,
         activeQuotas: quotasRes.count ?? 0,
       }
@@ -146,17 +145,30 @@ export default async function DashboardPage() {
 
       {/* Admin stats (admin only) */}
       {isAdmin && (
-        <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4 mb-10">
-          <Link href="/members">
-            <GlassCard label="Membros" value={String(adminStats.members)} sub="Total cadastrados" />
-          </Link>
-          <Link href="/companies">
-            <GlassCard label="Empresas" value={String(adminStats.companies)} sub="Cadastradas" />
-          </Link>
-          <Link href="/groups">
-            <GlassCard label="Grupos" value={String(adminStats.groups)} sub="de Consórcio" />
-          </Link>
-          <GlassCard label="Cotas Ativas" value={String(adminStats.activeQuotas)} sub="Em andamento" accent />
+        <div className="space-y-4 mb-10">
+          <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-3">
+            <Link href="/members">
+              <GlassCard label="Membros" value={String(adminStats.members)} sub="Total cadastrados" />
+            </Link>
+            <Link href="/groups">
+              <GlassCard label="Consórcios" value={String(adminStats.groups)} sub="Grupos ativos e encerrados" />
+            </Link>
+            <GlassCard label="Cotas Ativas" value={String(adminStats.activeQuotas)} sub="Em andamento" accent />
+          </div>
+          <div className="flex flex-col sm:flex-row gap-3 rounded-xl border border-white/[0.06] bg-white/[0.03] p-4">
+            <Button asChild>
+              <Link href="/members/new">
+                <UserPlus className="h-4 w-4" />
+                Cadastrar membro
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/groups/new">
+                <Coins className="h-4 w-4" />
+                Criar consórcio
+              </Link>
+            </Button>
+          </div>
         </div>
       )}
 
@@ -179,9 +191,6 @@ export default async function DashboardPage() {
           </div>
         </section>
       )}
-
-      {/* Business Transactions Stats (Admin only) */}
-      {isAdmin && <DashboardBusinessStats />}
     </PageContainer>
   )
 }

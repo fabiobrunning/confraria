@@ -26,7 +26,7 @@ export function MembersHeader({ isAdmin, totalMembers }: MembersHeaderProps) {
 
       {isAdmin && (
         <Button asChild>
-          <Link href="/pre-register">
+          <Link href="/members/new">
             <UserPlus className="h-4 w-4 mr-2" />
             Novo Membro
           </Link>

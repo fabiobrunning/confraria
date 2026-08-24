@@ -35,12 +35,9 @@ export async function middleware(request: NextRequest) {
   const protectedRoutes = [
     '/dashboard',
     '/members',
-    '/companies',
     '/groups',
     '/profile',
-    '/pre-register',
     '/admin',
-    '/business-transactions',
   ]
   const isProtectedRoute = protectedRoutes.some(
     (route) => path === route || path.startsWith(`${route}/`)
@@ -66,8 +63,8 @@ export const config = {
    *
    * Every matched request pays a network roundtrip to Supabase Auth
    * (`supabase.auth.getUser()` validates the JWT server-side), so public
-   * routes — `/`, `/quero-conhecer`, `/rsvp/[eventId]` — are deliberately
-   * left out: they read no session and were paying that latency for nothing.
+   * routes — `/` e `/rsvp/[eventId]` — são deliberadamente deixadas de fora:
+   * não leem sessão e estavam pagando essa latência à toa.
    *
    * `/auth` stays matched because the middleware redirects already-signed-in
    * visitors away from the login page.
@@ -78,11 +75,8 @@ export const config = {
     '/auth',
     '/dashboard/:path*',
     '/members/:path*',
-    '/companies/:path*',
     '/groups/:path*',
     '/profile/:path*',
-    '/pre-register/:path*',
     '/admin/:path*',
-    '/business-transactions/:path*',
   ],
 }
