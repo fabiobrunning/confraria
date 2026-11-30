@@ -1,14 +1,15 @@
-import { createDecipheriv, createHmac, timingSafeEqual } from 'crypto'
+import { createDecipheriv, scrypt } from 'crypto'
 import { NextResponse, type NextRequest } from 'next/server'
 import { HOLDING_CONTENT } from './content'
 
 /**
  * /holding — apresentação privada do grupo exclusivo, protegida por código de acesso.
  *
- * - O conteúdo vive cifrado em ./content.ts (o repositório é público).
- * - HOLDING_CONTENT_KEY decifra o conteúdo; HOLDING_ACCESS_CODE é o código entregue
- *   individualmente a cada convidado. Ambos existem só nas variáveis de ambiente.
- * - Trocar HOLDING_ACCESS_CODE invalida todos os acessos já liberados.
+ * - O repositório é público: o conteúdo vive cifrado em ./content.ts.
+ * - A chave é derivada do próprio código de acesso (scrypt + AES-256-GCM).
+ *   Não há segredo no servidor nem variável de ambiente para configurar.
+ * - Trocar o código: `HOLDING_ACCESS_CODE=<novo> node scripts/holding-encrypt.mjs <html>`
+ *   e publicar. Os acessos antigos deixam de abrir automaticamente.
  * - Fora de buscadores (X-Robots-Tag) e sem cache compartilhado.
  */
 
@@ -17,6 +18,8 @@ export const dynamic = 'force-dynamic'
 
 const COOKIE = 'holding_acesso'
 const MAX_AGE = 60 * 60 * 24 * 30 // 30 dias
+// Precisa ser idêntico a scripts/holding-encrypt.mjs
+const SCRYPT = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }
 
 const BASE_HEADERS = {
   'Content-Type': 'text/html; charset=utf-8',
@@ -25,37 +28,27 @@ const BASE_HEADERS = {
   'Referrer-Policy': 'no-referrer',
 }
 
-function readConfig() {
-  const code = process.env.HOLDING_ACCESS_CODE?.trim()
-  const key = process.env.HOLDING_CONTENT_KEY?.trim()
-  if (!code || !key) return null
-  return { code: normalize(code), key }
+const PAYLOAD = Buffer.from(HOLDING_CONTENT, 'base64')
+const SALT = PAYLOAD.subarray(0, 16)
+const IV = PAYLOAD.subarray(16, 28)
+const TAG = PAYLOAD.subarray(28, 44)
+const DATA = PAYLOAD.subarray(44)
+
+function deriveKey(code: string): Promise<Buffer> {
+  return new Promise((resolve, reject) =>
+    scrypt(code.trim().toUpperCase(), SALT, 32, SCRYPT, (err, key) => (err ? reject(err) : resolve(key))),
+  )
 }
 
-function normalize(value: string) {
-  return value.trim().toUpperCase()
-}
-
-function accessToken(code: string, key: string) {
-  return createHmac('sha256', key).update(`holding:${code}`).digest('hex')
-}
-
-function safeEqual(a: string, b: string) {
-  const bufA = Buffer.from(a)
-  const bufB = Buffer.from(b)
-  return bufA.length === bufB.length && timingSafeEqual(bufA, bufB)
-}
-
-let cached: { key: string; html: string } | null = null
-
-function decryptContent(key: string) {
-  if (cached?.key === key) return cached.html
-  const buf = Buffer.from(HOLDING_CONTENT, 'base64')
-  const decipher = createDecipheriv('aes-256-gcm', Buffer.from(key, 'base64'), buf.subarray(0, 12))
-  decipher.setAuthTag(buf.subarray(12, 28))
-  const html = Buffer.concat([decipher.update(buf.subarray(28)), decipher.final()]).toString('utf8')
-  cached = { key, html }
-  return html
+/** Retorna o HTML se a chave estiver certa; null se não abrir (GCM autentica). */
+function tryDecrypt(key: Buffer): string | null {
+  try {
+    const decipher = createDecipheriv('aes-256-gcm', key, IV)
+    decipher.setAuthTag(TAG)
+    return Buffer.concat([decipher.update(DATA), decipher.final()]).toString('utf8')
+  } catch {
+    return null
+  }
 }
 
 function gatePage(message?: string, status = 200) {
@@ -99,42 +92,42 @@ ${error}
 }
 
 export async function GET(request: NextRequest) {
-  const config = readConfig()
-  if (!config) return gatePage('Página temporariamente indisponível.', 503)
-
   const cookie = request.cookies.get(COOKIE)?.value
-  if (!cookie || !safeEqual(cookie, accessToken(config.code, config.key))) {
-    return gatePage()
+  if (cookie) {
+    const key = Buffer.from(cookie, 'base64url')
+    if (key.length === 32) {
+      const html = tryDecrypt(key)
+      if (html) return new NextResponse(html, { headers: BASE_HEADERS })
+    }
   }
-
-  try {
-    return new NextResponse(decryptContent(config.key), { headers: BASE_HEADERS })
-  } catch (error) {
-    console.error('Error in holding GET (decrypt):', error)
-    return gatePage('Página temporariamente indisponível.', 503)
-  }
+  return gatePage()
 }
 
 export async function POST(request: NextRequest) {
-  const config = readConfig()
-  if (!config) return gatePage('Página temporariamente indisponível.', 503)
-
   let typed = ''
   try {
     const form = await request.formData()
-    typed = normalize(String(form.get('code') ?? ''))
+    typed = String(form.get('code') ?? '')
   } catch {
     return gatePage('Não foi possível ler o código. Tente de novo.', 400)
   }
 
-  if (!typed || !safeEqual(typed, config.code)) {
+  let key: Buffer | null = null
+  try {
+    if (typed.trim()) key = await deriveKey(typed)
+  } catch (error) {
+    console.error('Error in holding POST (scrypt):', error)
+    return gatePage('Página temporariamente indisponível.', 503)
+  }
+
+  if (!key || !tryDecrypt(key)) {
     // Atraso fixo para encarecer tentativas em sequência.
     await new Promise((resolve) => setTimeout(resolve, 800))
     return gatePage('Código inválido.', 401)
   }
 
   const response = NextResponse.redirect(new URL('/holding', request.url), 303)
-  response.cookies.set(COOKIE, accessToken(config.code, config.key), {
+  response.cookies.set(COOKIE, key.toString('base64url'), {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
