@@ -41,6 +41,7 @@
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.58.0",
     "@tanstack/react-query": "^5.83.0",
+    "@vercel/microfrontends": "^2.4.2",
     "bcryptjs": "^3.0.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

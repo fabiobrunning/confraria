@@ -1,0 +1,24 @@
+{
+  "$schema": "https://openapi.vercel.sh/microfrontends.json",
+  "version": "1",
+  "applications": {
+    "confraria": {
+      "development": {
+        "fallback": "confrariapedrabranca.com.br"
+      },
+      "packageName": "confraria-pedra-branca"
+    },
+    "rifa-confraria": {
+      "packageName": "rifa-confraria",
+      "routing": [
+        {
+          "group": "rifa",
+          "paths": [
+            "/rifa",
+            "/rifa/:path*"
+          ]
+        }
+      ]
+    }
+  }
+}
